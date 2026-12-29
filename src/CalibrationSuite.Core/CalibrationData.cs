@@ -37,47 +37,28 @@ public sealed record SourceGeometry(double MaxX, double MaxY, double WidthMm, do
         && Close(WidthMm, other.WidthMm) && Close(HeightMm, other.HeightMm);
     private static bool Close(double a, double b) => Math.Abs(a - b) <= 1e-6 * Math.Max(Math.Abs(a), Math.Abs(b));
 
+    // The same conversion as OTD's absolute output mode.
+    public Point2 ToMillimeters(Point2 raw) => new(raw.X * WidthMm / MaxX, raw.Y * HeightMm / MaxY);
+    public Point2 FromMillimeters(Point2 mm) => new(mm.X / WidthMm * MaxX, mm.Y / HeightMm * MaxY);
+
     // The full digitizer covers the full viewport. WPF supplies viewport dimensions in DIPs.
     public Vector2 ToDisplay(Point2 raw, Vector2 viewport) => (Vector2)raw / new Vector2((float)MaxX, (float)MaxY) * viewport;
 }
 
-// Descriptive capture metadata; correction uses only measured Position/Tilt.
-public readonly record struct RequestedPose(double Magnitude, double? DirectionDeg = null)
-{
-    [JsonIgnore] public Point2 Tilt => OrientationScene.PointAt(Magnitude, DirectionDeg ?? 0);
-}
-public sealed record CalibrationSample(Point2 Position, Point2 Tilt, RequestedPose? RequestedPose = null);
+public sealed record CalibrationSample(Point2 Position, Point2 Tilt);
 public sealed record CalibrationNode(CalibrationSample[] Samples);
 public sealed record CalibrationGrid(double[] PreTransformRowCoordinates, double[] PreTransformColumnCoordinates);
 
-// These are editable serialization models. Preparation copies all evaluator inputs.
-public sealed record CalibrationData
+// The text pasted into OTD. Preparation copies everything the correction uses.
+public sealed record CalibrationData(SourceGeometry SourceGeometry, CalibrationGrid Grid, CalibrationNode[][] Nodes)
 {
-    public required string Mode
-    {
-        get; init;
-    }
-    public SourceGeometry? SourceGeometry
-    {
-        get; init;
-    }
-    public CalibrationGrid? Grid
-    {
-        get; init;
-    }
-    public CalibrationNode[][]? Nodes
-    {
-        get; init;
-    }
-
+    // Every record parameter must be present and not null. Array items are not covered by this.
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        RespectRequiredConstructorParameters = true // A record parameter without a default must be present.
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true
     };
-
-    public static CalibrationData Identity => new() { Mode = "identity" };
 
     public static CalibrationData Parse(string json)
     {

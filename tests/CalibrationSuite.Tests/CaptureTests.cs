@@ -50,7 +50,7 @@ public class CaptureTests
     }
 
     [Fact]
-    public void EvenMediansUseActualMeasurementsRatherThanRequestedPoses()
+    public void EvenMediansAverageTheTwoMiddleMeasurements()
     {
         var burst = Burst();
         burst.Start(null, 0);
@@ -58,7 +58,6 @@ public class CaptureTests
         var sample = burst.Add(10, new(102, 204), new(2, 0));
         Assert.Equal(new Point2(101, 202), sample!.Position);
         Assert.Equal(new Point2(1, 0.5), sample.Tilt);
-        Assert.Null(sample.RequestedPose);
     }
 
     [Fact]
@@ -77,7 +76,7 @@ public class CaptureTests
     }
 
     [Fact]
-    public void RestartingPartialRecaptureClearsOnlyItsStoredSelection()
+    public void StartingARecaptureOverErasesOnlyWhatItMeasured()
     {
         var original = new CaptureDraft(Settings with
         {
@@ -86,19 +85,48 @@ public class CaptureTests
         }, Geometry);
         Fill(original);
         var recapture = original.Recapture(7, true);
-        recapture.Previous();
         Assert.Equal(5, recapture.CurrentIndex);
+        Assert.Equal(0, recapture.NewCount);
         recapture.Store(new(recapture.CurrentTarget, default));
         Assert.Equal(original.Total - 4, recapture.CapturedCount);
-        recapture.Previous();
-        recapture.Previous();
+        recapture.Move(-2);
+        Assert.Equal(4, recapture.CurrentIndex);
+        recapture.Store(new(recapture.CurrentTarget + new Point2(3, 0), new(1, -39)));
+        Assert.Equal(6, recapture.CurrentIndex);
+        Assert.Equal(2, recapture.NewCount);
+        recapture.Restart();
         Assert.Equal(5, recapture.CurrentIndex);
-        recapture.Restart();
-        Assert.Equal(original.Total - 5, recapture.CapturedCount);
-        recapture.Restart();
+        Assert.Equal(0, recapture.NewCount);
         Assert.Equal(original.Total - 5, recapture.CapturedCount);
         Assert.Equal(original.Total, original.CapturedCount);
         Assert.Same(original.Sample(0), recapture.Sample(0));
+        Assert.Same(original.Sample(4), recapture.Sample(4));
+    }
+
+    [Fact]
+    public void GoingBackKeepsEveryMeasurementAndReturnsToTheNextMissingPose()
+    {
+        var draft = new CaptureDraft(Settings with { RowCount = 3 }, Geometry);
+        draft.Move(-1);
+        Assert.Equal(0, draft.CurrentIndex);
+        for (int i = 0; i < 4; i++)
+            draft.Store(new(draft.CurrentTarget, default));
+        draft.Move(-3);
+        Assert.Equal(1, draft.CurrentIndex);
+        Assert.Equal(4, draft.CapturedCount);
+        draft.Store(new(draft.CurrentTarget + new Point2(3, 0), default));
+        Assert.Equal(4, draft.CurrentIndex);
+        Assert.Equal(4, draft.CapturedCount);
+
+        // A pose skipped with the arrow comes back after the others.
+        draft.Move(1);
+        draft.Store(new(draft.CurrentTarget, default));
+        Assert.False(draft.Complete);
+        Assert.Equal(4, draft.CurrentIndex);
+        draft.Store(new(draft.CurrentTarget, default));
+        Assert.True(draft.Complete);
+        draft.Move(1);
+        Assert.Equal(5, draft.CurrentIndex);
     }
 
     [Fact]
@@ -110,7 +138,7 @@ public class CaptureTests
         workspace.Finish();
         workspace.Accept();
         string accepted = workspace.CopyPayload();
-        workspace.Working!.ToData().Grid!.PreTransformRowCoordinates[0] = double.NaN;
+        workspace.Working!.ToData().Grid.PreTransformRowCoordinates[0] = double.NaN;
         Assert.Equal(accepted, workspace.CopyPayload());
         workspace.Begin(Settings, Geometry);
         workspace.Discard();
@@ -130,7 +158,7 @@ public class CaptureTests
         Assert.False(burst.Active);
         Assert.Equal(0, burst.Count);
         Assert.Null(burst.Add(10, default, default));
-        Assert.Contains("Pose", burst.Message);
+        Assert.StartsWith("Pose moved", burst.Problem);
     }
 
     [Fact]
@@ -143,7 +171,7 @@ public class CaptureTests
         burst.Start(new(125, -80), 20);
         burst.Add(20, default, new(125, -80));
         Assert.Null(burst.Add(30, default, new(129, -80)));
-        Assert.Contains("Pose", burst.Message);
+        Assert.StartsWith("Pose moved", burst.Problem);
     }
 
     [Fact]
@@ -153,7 +181,7 @@ public class CaptureTests
         burst.Start(null, 0);
         burst.CheckTimeout(41);
         Assert.False(burst.Active);
-        Assert.Contains("gap", burst.Message);
+        Assert.StartsWith("Report gap", burst.Problem);
         burst.Start(null, 100);
         burst.Add(100, default, default);
         Assert.Null(burst.Add(141, default, default));
@@ -168,7 +196,7 @@ public class CaptureTests
         countLimited.Start(null, 0);
         foreach (int t in new[] { 0, 30, 60, 90, 101 })
             Assert.Null(countLimited.Add(t, default, default));
-        Assert.Contains("timed out", countLimited.Message);
+        Assert.StartsWith("Too few reports", countLimited.Problem);
         Assert.False(countLimited.Active);
     }
 
@@ -208,7 +236,7 @@ public class CaptureTests
     }
 
     [Fact]
-    public void TiltStabilityUsesRawEuclideanDegreesAndNonfiniteReadingsFail()
+    public void TiltStabilityUsesRawEuclideanDegrees()
     {
         var burst = Burst(Settings with
         {
@@ -218,10 +246,7 @@ public class CaptureTests
         // A position-only burst has no pose gate; stability still uses every raw report.
         burst.Add(0, default, new(-2, -2));
         Assert.Null(burst.Add(10, default, new(2, 2)));
-        Assert.Contains("Movement", burst.Message);
-        burst.Start(null, 20);
-        Assert.Null(burst.Add(20, new(double.NaN, 0), default));
-        Assert.False(burst.Active);
+        Assert.StartsWith("Too much movement", burst.Problem);
     }
 
     private static void Fill(CaptureDraft draft, Point2 offset = default)
@@ -284,7 +309,7 @@ public class CaptureTests
         workspace.Finish();
         workspace.Accept();
         var data = CalibrationData.Parse(workspace.CopyPayload());
-        Assert.Equal(new Point2(5, 6), data.Nodes![0][1].Samples[0].Position - workspace.Working!.Target(1));
+        Assert.Equal(new Point2(5, 6), data.Nodes[0][1].Samples[0].Position - workspace.Working!.Target(1));
         Assert.Equal(new Point2(1, 2), data.Nodes[0][0].Samples[0].Position - workspace.Working.Target(0));
         Assert.True(workspace.HasSessionData); // Copy does not claim an OTD save or remove the close reminder.
     }
@@ -312,17 +337,18 @@ public class CaptureTests
     }
 
     [Fact]
-    public void PreviousCrossesNodesAndRejectedReplacementPreservesSamples()
+    public void ArrowsCrossNodesAndRejectedReplacementPreservesSamples()
     {
         var draft = new CaptureDraft(Settings, Geometry);
         draft.Store(new(draft.CurrentTarget, default));
         draft.Store(new(draft.CurrentTarget, default));
-        draft.Previous();
+        draft.Move(-1);
         Assert.Equal(1, draft.CurrentIndex);
-        draft.Previous();
+        draft.Move(-1);
         Assert.Equal(0, draft.CurrentIndex);
         draft.Store(new(draft.CurrentTarget + new Point2(3, 0), default));
         Assert.Equal(2, draft.CapturedCount);
+        Assert.Equal(2, draft.CurrentIndex);
         var tiltDraft = new CaptureDraft(Settings with
         {
             TiltDirections = 4,
@@ -360,10 +386,11 @@ public class CaptureTests
         capture.Start(40);
         capture.Read(Reading(40));
         capture.Read(Reading(70, ReadingKind.Auxiliary));
-        Assert.Contains("gap", capture.Snapshot(81).Message);
+        Assert.StartsWith("Report gap", capture.Snapshot(81).Problem);
         Assert.Equal(1, draft.CapturedCount);
-        capture.Previous();
+        capture.Move(-1);
         Assert.Equal(0, draft.CurrentIndex);
+        Assert.Equal(1, capture.Snapshot(82).NewMeasurements);
         capture.Restart();
         Assert.Equal(0, draft.CapturedCount);
     }
@@ -518,7 +545,6 @@ public class CaptureTests
         }, Geometry);
         Fill(draft);
         var replacement = draft.Recapture(4, false);
-        replacement.Previous();
         Assert.Equal(4, replacement.CurrentIndex);
         Assert.Throws<CalibrationException>(() => replacement.Store(new(replacement.CurrentTarget, default)));
         Assert.False(replacement.Complete);

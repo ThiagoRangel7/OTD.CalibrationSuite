@@ -9,22 +9,22 @@ public class CaptureOwnershipTests
     private static readonly CaptureSettings Settings = new() { RowCount = 2, ColumnCount = 2, TiltDirections = 0 };
 
     [Fact]
-    public void LayoutViewsCannotChangeTargetsOrRequestedPoses()
+    public void LayoutViewsCannotChangeTargetsOrPoses()
     {
         var draft = new CaptureDraft(Settings, Geometry);
         var target = draft.CurrentTarget;
         Fill(draft);
-        var grid = draft.ToData().Grid!;
+        var grid = draft.ToData().Grid;
         grid.PreTransformRowCoordinates[0] = double.NaN;
         grid.PreTransformColumnCoordinates[0] = -1;
 
         Assert.Equal(target, draft.Target(0));
-        Assert.Throws<NotSupportedException>(() => ((IList<RequestedPose>)draft.Poses)[0] = new(10, 20));
-        Assert.Equal(new RequestedPose(0), draft.CurrentPose);
+        Assert.Throws<NotSupportedException>(() => ((IList<Point2>)draft.Poses)[0] = new(10, 20));
+        Assert.Equal(default, draft.Poses[0]);
 
         var recapture = draft.Recapture(0, false);
         Assert.Equal(target, recapture.CurrentTarget);
-        Assert.Equal(new RequestedPose(0), recapture.CurrentPose);
+        Assert.Equal(default, recapture.Poses[0]);
     }
 
     [Fact]
@@ -41,8 +41,8 @@ public class CaptureOwnershipTests
         workspace.Accept();
         Assert.Same(original, workspace.Working);
         var exported = original.ToData();
-        exported.Grid!.PreTransformRowCoordinates[0] = double.NaN;
-        exported.Nodes![0][0].Samples[0] = new(new(999, 999), new(999, 999));
+        exported.Grid.PreTransformRowCoordinates[0] = double.NaN;
+        exported.Nodes[0][0].Samples[0] = new(new(999, 999), new(999, 999));
         Assert.Equal(workspace.CopyPayload(), original.ToData().ToJson());
     }
 

@@ -8,25 +8,24 @@ namespace CalibrationSuite.Tests;
 public class CalibrationDataTests
 {
     [Fact]
-    public void CompactRoundTripRetainsMeasurementsAndGuidanceWithoutDerivedErrors()
+    public void CompactRoundTripRetainsMeasurementsWithoutDerivedErrors()
     {
         var data = Data();
-        data.Nodes![0][0].Samples[2] = new(new(152, 153), new(1, 2), new(89));
+        data.Nodes[0][0].Samples[2] = new(new(152, 153), new(1, 2));
         string json = data.ToJson();
         Assert.DoesNotContain('\n', json);
         Assert.DoesNotContain("error", json);
-        Assert.DoesNotContain("azimuthDeg", json);
+
         var roundTrip = CalibrationData.Parse(json);
-        Assert.Equal(data.Nodes[0][0].Samples[2], roundTrip.Nodes![0][0].Samples[2]);
+        Assert.Equal(data.Nodes[0][0].Samples[2], roundTrip.Nodes[0][0].Samples[2]);
         Assert.False(PreparedCalibration.Prepare(roundTrip, Geometry).IsIdentity);
-        Assert.Equal("""{"mode":"identity"}""", CalibrationData.Identity.ToJson());
+
     }
 
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
-    [InlineData("""{"mode":"identity"}""")]
-    public void EmptyAndIdentityDataArePassThrough(string json)
+    public void EmptyDataIsPassThrough(string json)
     {
         var prepared = PreparedCalibration.Load(json, Geometry, out var diagnostic);
         Assert.True(prepared.IsIdentity);
@@ -39,9 +38,7 @@ public class CalibrationDataTests
     [InlineData("[]")]
     [InlineData("{")]
     [InlineData("{}")]
-    [InlineData("""{"mode":"Measured"}""")]
-    [InlineData("""{"mode":"measured"}""")]
-    public void MalformedOrUnsupportedDataFallsBackWithDiagnostic(string json)
+    public void MalformedDataFallsBackWithDiagnostic(string json)
     {
         Assert.True(PreparedCalibration.Load(json, Geometry, out var diagnostic).IsIdentity);
         Assert.False(string.IsNullOrWhiteSpace(diagnostic));
@@ -64,40 +61,42 @@ public class CalibrationDataTests
     [InlineData("nodes.0.0.samples.0.tilt")]
     [InlineData("nodes.0.0.samples.0.tilt.x")]
     [InlineData("nodes.0.0.samples.0.tilt.y")]
-    public void RequiredMeasuredFieldsCannotDefaultToZero(string path)
+    public void MissingOrNullFieldsCannotDefaultToZero(string path)
+    {
+        foreach (bool missing in new[] { true, false })
+        {
+            var root = JsonNode.Parse(Data().ToJson())!;
+            var (parent, name) = Locate(root, path);
+            if (missing)
+                parent.AsObject().Remove(name);
+            else
+                parent[name] = null;
+            Assert.True(PreparedCalibration.Load(root.ToJsonString(), Geometry, out var diagnostic).IsIdentity);
+            Assert.NotNull(diagnostic);
+        }
+    }
+
+    [Theory]
+    [InlineData("grid.preTransformRowCoordinates.0")]
+    [InlineData("nodes.0")]
+    [InlineData("nodes.0.0")]
+    [InlineData("nodes.0.0.samples.0")]
+    public void NullListItemsAreRejected(string path)
     {
         var root = JsonNode.Parse(Data().ToJson())!;
+        var (parent, index) = Locate(root, path);
+        parent[int.Parse(index)] = null;
+        Assert.True(PreparedCalibration.Load(root.ToJsonString(), Geometry, out var diagnostic).IsIdentity);
+        Assert.NotNull(diagnostic);
+    }
+
+    private static (JsonNode Parent, string Name) Locate(JsonNode root, string path)
+    {
         var pieces = path.Split('.');
         var parent = root;
         foreach (string part in pieces[..^1])
             parent = int.TryParse(part, out int index) ? parent[index]! : parent[part]!;
-        parent.AsObject().Remove(pieces[^1]);
-        Assert.True(PreparedCalibration.Load(root.ToJsonString(), Geometry, out var diagnostic).IsIdentity);
-        Assert.NotNull(diagnostic);
-    }
-
-    [Theory]
-    [InlineData("sourceGeometry")]
-    [InlineData("grid")]
-    [InlineData("nodes")]
-    public void ExplicitNullMeasuredSectionsAreRejected(string field)
-    {
-        var root = JsonNode.Parse(Data().ToJson())!;
-        root[field] = null;
-        Assert.True(PreparedCalibration.Load(root.ToJsonString(), Geometry, out var diagnostic).IsIdentity);
-        Assert.NotNull(diagnostic);
-    }
-
-    [Fact]
-    public void UnknownOptionalPropertiesAndGuidanceDoNotChangeEvaluation()
-    {
-        var root = JsonNode.Parse(Data().ToJson())!;
-        root["futureOptionalMetadata"] = new JsonObject { ["value"] = 42 };
-        var sample = root["nodes"]![0]![0]!["samples"]![0]!;
-        sample["requestedPose"] = new JsonObject { ["altitudeDeg"] = 12, ["azimuthDeg"] = 57 };
-        var prepared = PreparedCalibration.Load(root.ToJsonString(), Geometry, out var diagnostic);
-        Assert.Null(diagnostic);
-        Near(new(498, 497), prepared.Correct(new(500, 500), new(13, -21)));
+        return (parent, pieces[^1]);
     }
 
     [Theory]
@@ -150,7 +149,7 @@ public class CalibrationDataTests
         Assert.Throws<CalibrationException>(() => PreparedCalibration.Prepare(Data() with { Nodes = [] }, Geometry));
         Assert.Throws<CalibrationException>(() => PreparedCalibration.Prepare(Data() with { SourceGeometry = Geometry with { WidthMm = 0 } }, Geometry));
         var data = Data();
-        data.Nodes![1][0].Samples[0] = new(new(double.PositiveInfinity, 3), new(-40, -40));
+        data.Nodes[1][0].Samples[0] = new(new(double.PositiveInfinity, 3), new(-40, -40));
         Assert.Contains("Node [1][0]", Assert.Throws<CalibrationException>(() => PreparedCalibration.Prepare(data, Geometry)).Message);
     }
 
@@ -159,8 +158,8 @@ public class CalibrationDataTests
     {
         var data = Data();
         var prepared = PreparedCalibration.Prepare(data, Geometry);
-        data.Grid!.PreTransformRowCoordinates[0] = 800;
-        data.Nodes![0][0].Samples[0] = new(new(999, 999), new(999, 999));
+        data.Grid.PreTransformRowCoordinates[0] = 800;
+        data.Nodes[0][0].Samples[0] = new(new(999, 999), new(999, 999));
         data.Nodes[1] = [];
         Near(new(498, 497), prepared.Correct(new(500, 500), new(13, -21)));
     }

@@ -76,31 +76,31 @@ internal static class Program
             Save(view, 640, 360, 2, $"capture-small-target-{target.X:F0}-{target.Y:F0}");
             CheckCaptureBounds(view, target);
         }
-        foreach (var (message, name) in new[]
+        foreach (var (problem, name) in new[]
         {
-            ("Tilt mesh does not retain every distinct sample; recapture unusable or collinear coverage.", "coverage"),
-            ("Duplicate measured tilt. Recapture with distinct reported values.", "overlap"),
-            ("Tilt missing from pen report.", "range")
+            ("Unusable tilt coverage · go back and measure a pose again", "coverage"),
+            ("Same tilt as another pose · change it slightly, then Space", "overlap"),
+            ("Pen left range · return it, then Space", "range")
         })
         {
             var view = new CaptureView(Settings, Geometry, "Synthetic failure");
             view.Update(State(CaptureCue.Retry) with
             {
-                Message = message
+                Problem = problem
             }, Reading(new(20, 0)), 1000);
             Save(view, 640, 360, 2, "capture-small-retry-" + name);
             CheckCaptureBounds(view, State(CaptureCue.Retry).Target);
         }
         var gallery = new UniformGrid { Rows = 3, Columns = 3, Background = Brush("#1C2A3D") };
-        foreach (var pose in new[] { new RequestedPose(0), new(40, 0), new(40, 90), new(40, 180), new(40, 270), new(40, 45), new(40, 135), new(40, 225), new(40, 315) })
+        foreach (var tilt in new CaptureSettings { TiltDirections = 8, TiltLevels = 1 }.CreatePoses())
         {
             var cell = new DockPanel { Margin = new(12) };
-            var title = new TextBlock { Text = pose.DirectionDeg is { } a ? $"Reported tilt · {a:F0}° direction" : "Zero tilt", Foreground = Brushes.White, FontSize = 15 };
+            var title = new TextBlock { Text = $"Reported tilt · {Math.Round(tilt.X) + 0}°, {Math.Round(tilt.Y) + 0}°", Foreground = Brushes.White, FontSize = 15 };
             DockPanel.SetDock(title, Dock.Top);
             cell.Children.Add(title);
             var guide = new OrientationGuide();
             guide.Place(new(168, 109), 94);
-            guide.Update(pose.Tilt, pose.Tilt, 3, 48, CaptureCue.Ready, 0);
+            guide.Update(tilt, tilt, 3, 48, CaptureCue.Ready, 0);
             cell.Children.Add(guide);
             gallery.Children.Add(cell);
         }
@@ -116,7 +116,6 @@ internal static class Program
                 Index = 0,
                 Captured = 0,
                 Total = positionOnly ? 9 : 153,
-                Pose = new(0),
                 Target = new(10000, 5000)
             };
             view.Update(state, Reading(new(5, -10)) with
@@ -127,6 +126,17 @@ internal static class Program
             CheckCaptureBounds(view, state.Target);
             if (positionOnly && !Descendants(view).OfType<TextBlock>().Any(t => t.Text == "OTD reports no tilt · tilt blocked"))
                 throw new InvalidOperationException("Position-only capture must explain why tilt is blocked.");
+        }
+        foreach (var (name, state, confirming) in new[]
+        {
+            ("measured", State(CaptureCue.Ready) with { Measured = true, Captured = 7 }, false),
+            ("restart-prompt", State(CaptureCue.Ready) with { NewMeasurements = 152, Captured = 152 }, true)
+        })
+        {
+            var view = new CaptureView(Settings, Geometry, "Huion Kamvas 13 (Gen 3)");
+            view.Update(state, Reading(new(20, 0)), 1000, confirming);
+            Save(view, 960, 540, 2, "capture-" + name);
+            CheckCaptureBounds(view, state.Target);
         }
         CheckStableGuide();
         CheckLocalFeedback();
@@ -156,6 +166,7 @@ internal static class Program
         review.Close();
         CheckInput();
         CheckRecapture();
+        CheckCompare();
 
         var perf = new CaptureView(Settings, Geometry, "Synthetic input");
         perf.Update(State(CaptureCue.Capturing), Reading(new(20, 0)), 1000);
@@ -175,8 +186,8 @@ internal static class Program
         app.Shutdown();
     }
 
-    private static CaptureProgress State(CaptureCue cue) => new(1, 1, 153, new(3276.8, 5461.3), new(20, 0), 12, false,
-        cue == CaptureCue.Retry ? "Pose left the angle tolerance — hold the requested pose and retry." : "")
+    private static CaptureProgress State(CaptureCue cue) => new(1, 1, 153, new(3276.8, 5461.3), 12, false,
+        cue == CaptureCue.Retry ? "Pose moved outside tolerance · Space retries" : "")
     {
         BurstStatus = cue == CaptureCue.Capturing ? CaptureBurstStatus.Capturing : cue == CaptureCue.Retry ? CaptureBurstStatus.Retry : CaptureBurstStatus.Idle,
         RequestedTilt = new(20, 0),
@@ -191,7 +202,7 @@ internal static class Program
         var workspace = new CalibrationWorkspace();
         workspace.Begin(new() { RowCount = 2, ColumnCount = 2, TiltDirections = 4, TiltLevels = 1 }, Geometry);
         while (!workspace.Session!.Complete)
-            workspace.Session.Store(new(workspace.Session.CurrentTarget, workspace.Session.CurrentPose.Tilt));
+            workspace.Session.Store(new(workspace.Session.CurrentTarget, workspace.Session.RequestedTilt!.Value));
         workspace.Finish();
         workspace.Accept();
         var accepted = workspace.Working!;
@@ -216,7 +227,65 @@ internal static class Program
         }
         Console.WriteLine("Review pose/node actions create the selected recapture and preserve accepted measurements.");
     }
-    private static ReportReading Reading(Point2 tilt) => new(Stopwatch.GetTimestamp(), new(3275, 5462), tilt, 0, "Paired raw pen reading", ReportType: typeof(OpenTabletDriver.Plugin.Tablet.TiltTabletReport).FullName);
+
+    private static void CheckCompare()
+    {
+        var workspace = new CalibrationWorkspace();
+        workspace.Begin(new() { RowCount = 2, ColumnCount = 2, TiltDirections = 4, TiltLevels = 1 }, Geometry);
+        // The reported position leans with the tilt: 0.05 mm per degree, plus a constant 1 mm to the right.
+        while (workspace.Session is { Complete: false } draft)
+        {
+            var tilt = draft.RequestedTilt!.Value;
+            draft.Store(new(draft.CurrentTarget + Geometry.FromMillimeters(new Point2(1, 0) + tilt * 0.05), tilt));
+        }
+        workspace.Finish();
+
+        var review = new ReviewWindow(workspace);
+        var button = Descendants((DependencyObject)LaidOut(review)).OfType<Button>().Single(button => Equals(button.Content, "Compare Before / After"));
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (!ReferenceEquals(review.CompareRequested, workspace.Candidate))
+            throw new InvalidOperationException("Compare must use the result shown in the review.");
+
+        var calibration = PreparedCalibration.Prepare(review.CompareRequested!.ToData(), Geometry);
+        foreach (var (name, reading) in new (string, ReportReading?)[]
+        {
+            ("waiting", null),
+            ("center", Reading(new(20, 0)) with { Position = new(10200, 5000) }),
+            ("near-card", Reading(new(-20, 20)) with { Position = new(500, 400) }),
+            ("no-tilt", Reading(default) with { Tilt = null })
+        })
+        {
+            var view = new CompareView(calibration, Geometry);
+            view.Update(reading);
+            Save(view, 960, 540, 2, "compare-" + name);
+            view.Update(reading);
+            var card = Descendants(view).OfType<Border>().Single(b => b.Name == "CompareSummary");
+            var bounds = card.TransformToAncestor(view).TransformBounds(new Rect(card.RenderSize));
+            var marks = VisualTreeHelper.GetDrawing(view);
+            var circles = Drawings(marks).OfType<GeometryDrawing>().Select(d => d.Geometry).OfType<EllipseGeometry>().ToArray();
+            if (circles.Length != (reading == null ? 0 : 3) || circles.Any(circle => bounds.Contains(circle.Center)))
+                throw new InvalidOperationException($"Compare marks are missing or behind the card: {name}.");
+            if (reading == null)
+                continue;
+            var corrected = circles[^1].Center;
+            var expected = Geometry.ToDisplay(calibration.Correct(reading.Position!.Value, reading.Tilt ?? new(double.NaN, 0)), new(960, 540));
+            if ((corrected - new Point(expected.X, expected.Y)).Length > 0.001
+                || (corrected - circles[0].Center).Length < 1 != (reading.Tilt == null))
+                throw new InvalidOperationException($"The corrected mark must match the filter's result: {name}.");
+        }
+        Console.WriteLine("Compare shows the reported and the corrected position, using the filter's own correction.");
+    }
+
+    private static UIElement LaidOut(ReviewWindow review)
+    {
+        var content = (FrameworkElement)review.Content;
+        content.Measure(new(1000, 600));
+        content.Arrange(new(0, 0, 1000, 600));
+        content.UpdateLayout();
+        return content;
+    }
+
+    private static ReportReading Reading(Point2 tilt) => new(Stopwatch.GetTimestamp(), new(3275, 5462), tilt, 0, ReportType: typeof(OpenTabletDriver.Plugin.Tablet.TiltTabletReport).FullName);
     private static SolidColorBrush Brush(string color) => new((Color)ColorConverter.ConvertFromString(color));
 
     private static void Save(FrameworkElement content, int width, int height, double scale, string name)
@@ -448,7 +517,7 @@ internal static class Program
         if (!Descendants(retry).OfType<TextBlock>().Any(t => t.Text == "Ready to retry"))
             throw new InvalidOperationException("Recovered pose readiness is hidden by the previous retry outcome.");
 
-        // Exercise all tilt quadrants and upright at the center and screen edges.
+        // Exercise all tilt quadrants and zero tilt at the center and screen edges.
         foreach (var target in new[] { new Point2(10000, 5000), new(200, 100), new(19800, 100), new(200, 9900), new(19800, 9900) })
             foreach (var rawTilt in new Point2[] { default, new(20, 0), new(-20, 0), new(0, 20), new(0, -20), new(15, 15), new(-15, 15), new(15, -15), new(-15, -15) })
             {
@@ -475,15 +544,14 @@ internal static class Program
             {
                 TiltDirections = 0,
                 TiltTolerance = tolerance
-            }, Geometry, "Synthetic upright tolerance");
+            }, Geometry, "Synthetic position-only tolerance");
             var state = State(CaptureCue.Ready) with
             {
                 Target = new(10000, 5000),
-                Pose = new(0),
                 RequestedTilt = null
             };
             view.Update(state, Reading(default), 1000);
-            Save(view, 640, 360, 2, $"capture-upright-tolerance-{tolerance:F2}");
+            Save(view, 640, 360, 2, $"capture-position-tolerance-{tolerance:F2}");
             CheckCaptureBounds(view, state.Target);
         }
 
@@ -492,7 +560,6 @@ internal static class Program
         var nextState = State(CaptureCue.Accepted) with
         {
             Target = new(10000, 5000),
-            Pose = new(20, 90),
             RequestedTilt = new(0, 20)
         };
         next.Update(nextState, Reading(new(20, 0)), 1000);
@@ -546,12 +613,24 @@ internal static class Program
         });
         if (draft.CapturedCount != 1)
             throw new InvalidOperationException("Keyboard capture lost the burst.");
-        KeyPress(Key.Back);
+        KeyPress(Key.Left);
         if (draft.CurrentIndex != 0 || draft.CapturedCount != 1)
-            throw new InvalidOperationException("Backspace lost stored progress.");
+            throw new InvalidOperationException("The left arrow must show the previous pose and keep its measurement.");
+        KeyPress(Key.Right);
+        if (draft.CurrentIndex != 1 || draft.CapturedCount != 1)
+            throw new InvalidOperationException("The right arrow must show the next pose.");
+        KeyPress(Key.R);
+        KeyPress(Key.Escape);
+        KeyPress(Key.R);
+        if (draft.CapturedCount != 1)
+            throw new InvalidOperationException("R erased measurements without a confirmation.");
         KeyPress(Key.R);
         if (draft.CapturedCount != 0)
-            throw new InvalidOperationException("R did not restart the selection.");
+            throw new InvalidOperationException("Confirming with R did not start over.");
+        KeyPress(Key.R);
+        KeyPress(Key.Space);
+        if (!controller.Snapshot(CaptureController.Now).Active)
+            throw new InvalidOperationException("With nothing to erase, R must not ask.");
         KeyPress(Key.Escape);
         Console.WriteLine("Synthetic WPF keyboard routing and mouse/touch suppression passed; no acquisition was started.");
     }

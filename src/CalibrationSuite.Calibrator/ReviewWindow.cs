@@ -20,13 +20,15 @@ public sealed class ReviewWindow : Window
     private readonly TextBlock description = Ui.Text();
     private readonly TextBlock summary = Ui.Heading("");
     private readonly Button accept = new() { Content = "Accept Calibration" };
+    private readonly Button compare = new() { Content = "Compare Before / After" };
     private readonly Button pose = new() { Content = "Recapture Pose" };
     private readonly Button node = new() { Content = "Recapture Node" };
     private readonly Button discard = new() { Content = "Discard Unaccepted Data" };
     public bool RecaptureRequested { get; private set; }
+    public CaptureDraft? CompareRequested { get; private set; }
     private CaptureDraft? Selected => (source.SelectedItem as ComboBoxItem)?.Tag as CaptureDraft;
 
-    public ReviewWindow(CalibrationWorkspace workspace)
+    public ReviewWindow(CalibrationWorkspace workspace, CaptureDraft? selected = null)
     {
         this.workspace = workspace;
         SetResourceReference(StyleProperty, typeof(Window));
@@ -46,7 +48,7 @@ public sealed class ReviewWindow : Window
         DockPanel.SetDock(top, Dock.Top);
         var buttons = new WrapPanel();
         var close = new Button { Content = "Close" };
-        foreach (var button in new[] { accept, pose, node, discard, close })
+        foreach (var button in new[] { accept, compare, pose, node, discard, close })
         {
             button.FontSize = 13;
             button.Padding = new(12, 7, 12, 7);
@@ -57,7 +59,7 @@ public sealed class ReviewWindow : Window
         var footer = new StackPanel
         {
             Margin = new(0, 10, 0, 0),
-            Children = { buttons, Ui.Text("Session data → Copy on the main screen → paste in OTD → Save.", 12, Ui.Muted) }
+            Children = { buttons, Ui.Text("Compare → Accept → Copy on the main screen → paste in OTD → Save.", 12, Ui.Muted) }
         };
         DockPanel.SetDock(footer, Dock.Bottom);
         table.FontSize = 13;
@@ -67,9 +69,9 @@ public sealed class ReviewWindow : Window
         table.BorderBrush = Ui.Brush("#B9C6D6");
         table.AlternatingRowBackground = Ui.Brush("#F2F5FA");
         Content = new DockPanel { Margin = new(24), Background = Ui.Brush("#F5F7FB"), Children = { top, footer, table } };
-        foreach (var (header, property) in new[] { ("Node / pose", nameof(ReviewRow.Address)), ("Requested pose", nameof(ReviewRow.Requested)),
-            ("Target (raw)", nameof(ReviewRow.Target)), ("Measured position", nameof(ReviewRow.Position)),
-            ("Measured tilt", nameof(ReviewRow.Tilt)), ("Error (raw)", nameof(ReviewRow.Error)) })
+        foreach (var (header, property) in new[] { ("Node / pose", nameof(ReviewRow.Address)), ("Target (mm)", nameof(ReviewRow.Target)),
+            ("Target tilt (°)", nameof(ReviewRow.TargetTilt)), ("Measured position (mm)", nameof(ReviewRow.Position)),
+            ("Measured tilt (°)", nameof(ReviewRow.Tilt)), ("Error (mm)", nameof(ReviewRow.Error)) })
             table.Columns.Add(new DataGridTextColumn { Header = header, Binding = new Binding(property), Width = DataGridLength.Auto });
         if (workspace.Session != null)
             source.Items.Add(new ComboBoxItem { Content = "Unfinished capture", Tag = workspace.Session });
@@ -78,13 +80,14 @@ public sealed class ReviewWindow : Window
         if (workspace.Working != null)
             source.Items.Add(new ComboBoxItem { Content = "Accepted calibration — session only", Tag = workspace.Working });
         source.SelectionChanged += (_, _) => Refresh();
-        source.SelectedIndex = 0;
+        source.SelectedItem = source.Items.Cast<ComboBoxItem>().FirstOrDefault(item => item.Tag == selected) ?? source.Items[0];
         table.SelectionChanged += (_, _) =>
         {
             bool recapturable = Selected != null && (ReferenceEquals(Selected, workspace.Candidate) || ReferenceEquals(Selected, workspace.Working));
             pose.IsEnabled = node.IsEnabled = recapturable && table.SelectedItem != null;
         };
         accept.Click += (_, _) => { workspace.Accept(); Close(); };
+        compare.Click += (_, _) => { CompareRequested = Selected; Close(); };
         discard.Click += (_, _) => { workspace.Discard(); Close(); };
         pose.Click += (_, _) => Recapture(false);
         node.Click += (_, _) => Recapture(true);
@@ -110,7 +113,7 @@ public sealed class ReviewWindow : Window
             return;
         bool isCandidate = ReferenceEquals(data, workspace.Candidate), isWorking = ReferenceEquals(data, workspace.Working);
         accept.IsEnabled = isCandidate && workspace.Session == null;
-        pose.IsEnabled = node.IsEnabled = isCandidate || isWorking;
+        compare.IsEnabled = pose.IsEnabled = node.IsEnabled = isCandidate || isWorking;
         discard.IsEnabled = !isWorking;
         summary.Text = $"{data.CapturedCount} / {data.Total} measurements · " + (isWorking ? "✓ Accepted" : isCandidate ? "○ Candidate" : "… Unfinished");
         description.Text = isWorking ? "Ready to copy from the main screen. Select a row to recapture."
@@ -122,11 +125,13 @@ public sealed class ReviewWindow : Window
             var sample = data.Sample(i);
             var target = data.Target(i);
             int poseIndex = i % data.Poses.Count;
+            string Millimeters(Point2 raw) => Ui.Pair(data.Geometry.ToMillimeters(raw), 2);
             return new ReviewRow(i, $"{i / data.Poses.Count + 1} / {poseIndex + 1}",
-                data.UsesTilt ? $"Reported tilt {Ui.Pair(data.Poses[poseIndex].Tilt)}" : "Position only",
-                Ui.Pair(target), sample == null ? "Not captured" : Ui.Pair(sample.Position), Ui.Pair(sample?.Tilt), Ui.Pair(sample?.Position - target));
+                Millimeters(target), data.UsesTilt ? Ui.Pair(data.Poses[poseIndex]) : "Any",
+                sample == null ? "Not captured" : Millimeters(sample.Position), Ui.Pair(sample?.Tilt),
+                sample == null ? "—" : Millimeters(sample.Position - target));
         }).ToArray();
         table.SelectedIndex = 0;
     }
-    private sealed record ReviewRow(int Index, string Address, string Requested, string Target, string Position, string Tilt, string Error);
+    private sealed record ReviewRow(int Index, string Address, string Target, string TargetTilt, string Position, string Tilt, string Error);
 }

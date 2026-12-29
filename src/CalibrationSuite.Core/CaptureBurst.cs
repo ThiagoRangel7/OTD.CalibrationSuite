@@ -16,7 +16,8 @@ public sealed class CaptureBurst(CaptureSettings settings, SourceGeometry geomet
     public int Count => samples.Count;
     public double DurationMs => samples.Count == 0 ? 0 : Math.Max(0, last - first);
     public double Progress => Math.Min(1, Math.Min((double)Count / settings.MinSamplesPerCapture, DurationMs / settings.CaptureWindowMs));
-    public string Message { get; private set; } = "Aim with the physical nib, hold the requested pose, then press Space.";
+    // Why the last attempt failed, as shown beside the crosshair.
+    public string Problem { get; private set; } = "";
 
     public bool Start(Point2? tiltTarget, double now)
     {
@@ -26,21 +27,26 @@ public sealed class CaptureBurst(CaptureSettings settings, SourceGeometry geomet
         started = first = last = now;
         samples.Clear();
         Status = CaptureBurstStatus.Capturing;
-        Message = "Capturing — hold still.";
         return true;
     }
 
-    public void Cancel(string message, bool retry = false)
+    public void Cancel()
     {
-        Status = retry ? CaptureBurstStatus.Retry : CaptureBurstStatus.Idle;
+        Status = CaptureBurstStatus.Idle;
         samples.Clear();
-        Message = message;
     }
 
-    public void Reject(double time, string message)
+    public void Fail(string problem)
+    {
+        Status = CaptureBurstStatus.Retry;
+        samples.Clear();
+        Problem = problem;
+    }
+
+    public void Reject(double time, string problem)
     {
         if (Active && time >= started)
-            Cancel(message + " — press Space to retry.", retry: true);
+            Fail(problem);
     }
 
     public void CheckTimeout(double now)
@@ -48,9 +54,9 @@ public sealed class CaptureBurst(CaptureSettings settings, SourceGeometry geomet
         if (!Active)
             return;
         if (now - last > settings.ReportGapTimeoutMs)
-            Cancel("Report gap — return the pen and press Space to retry.", retry: true);
+            Fail("Report gap · return the pen, then Space");
         else if (now - started > settings.CaptureTimeoutMs)
-            Cancel("Capture timed out before duration and sample minima were met. Press Space to retry.", retry: true);
+            Fail("Too few reports or too little time · Space retries");
     }
 
     public CalibrationSample? Add(double time, Point2 position, Point2 tilt)
@@ -60,14 +66,9 @@ public sealed class CaptureBurst(CaptureSettings settings, SourceGeometry geomet
         CheckTimeout(time);
         if (!Active)
             return null;
-        if (!position.IsFinite || !tilt.IsFinite)
-        {
-            Cancel("Nonfinite pen reading — retry.", retry: true);
-            return null;
-        }
         if (requested is { } target && !OrientationGuidance.WithinTolerance(tilt, target, settings.TiltTolerance))
         {
-            Cancel("Pose left the tilt tolerance — hold the requested pose and retry.", retry: true);
+            Fail("Pose moved outside tolerance · Space retries");
             return null;
         }
         if (samples.Count == 0)
@@ -80,20 +81,17 @@ public sealed class CaptureBurst(CaptureSettings settings, SourceGeometry geomet
         // Every report contributes to the medians and percentiles; outliers are not trimmed.
         var medianPosition = Median(samples.Select(sample => sample.Position));
         var medianTilt = Median(samples.Select(sample => sample.Tilt));
-        double position95 = Length95(samples.Select(sample => Millimeters(sample.Position - medianPosition)));
+        double position95 = Length95(samples.Select(sample => geometry.ToMillimeters(sample.Position - medianPosition)));
         double tilt95 = Length95(samples.Select(sample => sample.Tilt - medianTilt));
         if (!double.IsFinite(position95) || !double.IsFinite(tilt95)
             || position95 > settings.PositionStabilityMm || tilt95 > settings.TiltStability)
         {
-            Cancel($"Movement too large (95% position {position95:F2} mm, tilt {tilt95:F2} reported units). Hold still and retry.", retry: true);
+            Fail("Too much movement · hold still, then Space");
             return null;
         }
         Status = CaptureBurstStatus.Accepted;
-        Message = "Captured.";
         return new(medianPosition, medianTilt);
     }
-
-    private Point2 Millimeters(Point2 raw) => new(raw.X * geometry.WidthMm / geometry.MaxX, raw.Y * geometry.HeightMm / geometry.MaxY);
 
     private static Point2 Median(IEnumerable<Point2> points) => new(Median(points.Select(p => p.X)), Median(points.Select(p => p.Y)));
 

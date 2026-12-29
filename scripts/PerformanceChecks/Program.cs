@@ -28,11 +28,7 @@ if (captured != 0) throw new InvalidOperationException("Empty draft has captured
 var draft = new CaptureDraft(new(), geometry);
 while (!draft.Complete)
 {
-    var pose = draft.CurrentPose;
-    double magnitude = Math.Tan(double.DegreesToRadians(90 - pose.Magnitude));
-    double angle = double.DegreesToRadians(pose.DirectionDeg ?? 0);
-    var tilt = new Point2(double.RadiansToDegrees(Math.Atan(magnitude * Math.Cos(angle))),
-        double.RadiansToDegrees(Math.Atan(magnitude * Math.Sin(angle))));
+    var tilt = draft.RequestedTilt!.Value;
     var target = draft.CurrentTarget;
     draft.Store(new(target + new Point2(2 + target.X / 1000 + tilt.X / 10, -3 + target.Y / 1000 + tilt.Y / 10), tilt));
 }

@@ -68,18 +68,18 @@ public sealed record CaptureSettings
     public CalibrationGrid CreateGrid(SourceGeometry geometry)
     {
         Validate(geometry);
+        var inset = geometry.FromMillimeters(new(GridInsetMm, GridInsetMm));
         static double[] Axis(int count, double inset, double maximum) => Enumerable.Range(0, count)
             .Select(i => inset + i / (count - 1.0) * (maximum - 2 * inset)).ToArray();
-        return new(Axis(RowCount, GridInsetMm / geometry.HeightMm * geometry.MaxY, geometry.MaxY),
-            Axis(ColumnCount, GridInsetMm / geometry.WidthMm * geometry.MaxX, geometry.MaxX));
+        return new(Axis(RowCount, inset.Y, geometry.MaxY), Axis(ColumnCount, inset.X, geometry.MaxX));
     }
 
     // Reported tilts: zero, then every level in each direction. A zero count captures positions only.
-    public RequestedPose[] CreatePoses() => !HasTiltPoses ? [new(0)] :
+    public Point2[] CreatePoses() => !HasTiltPoses ? [default] :
     [
-        new(0),
+        default,
         .. from direction in Enumerable.Range(0, TiltDirections)
            from level in Enumerable.Range(1, TiltLevels)
-           select new RequestedPose(level * TiltRange / TiltLevels, 360.0 * direction / TiltDirections)
+           select OrientationScene.PointAt(level * TiltRange / TiltLevels, 360.0 * direction / TiltDirections)
     ];
 }

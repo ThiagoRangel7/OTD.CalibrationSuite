@@ -7,7 +7,7 @@ namespace CalibrationSuite.Tests;
 public class InterpolationTests
 {
     [Fact]
-    public void EveryMeasuredVertexIncludingOffsetUprightReproducesItsOwnError()
+    public void EveryMeasuredTiltReproducesItsOwnError()
     {
         Point2 target = new(300, 500);
         Point2[] tilts = [new(-40, -40), new(-40, 40), new(1, 2), new(40, -40), new(40, 40), new(0, -40)];
@@ -152,8 +152,8 @@ public class InterpolationTests
         for (int r = 0; r < 2; r++)
             for (int c = 0; c < 2; c++)
             {
-                var target = new Point2(data.Grid!.PreTransformColumnCoordinates[c], data.Grid.PreTransformRowCoordinates[r]);
-                data.Nodes![r][c] = new(Samples(target, t => t, rings[r * 2 + c]));
+                var target = new Point2(data.Grid.PreTransformColumnCoordinates[c], data.Grid.PreTransformRowCoordinates[r]);
+                data.Nodes[r][c] = new(Samples(target, t => t, rings[r * 2 + c]));
             }
         // At tilt (30,20), projections are (30,20),(20,20),(20,10),(30,20).
         Near(new(475, 482.5), PreparedCalibration.Prepare(data, Geometry).Correct(new(500, 500), new(30, 20)));

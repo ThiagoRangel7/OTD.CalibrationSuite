@@ -63,7 +63,7 @@ public class OrientationVisualTests
         CaptureTimeoutMs = 100,
         ReportGapTimeoutMs = 40
     };
-    private static ReportReading Reading(double time) => new((long)Math.Round(time * Stopwatch.Frequency / 1000), new(100, 100), default(Point2), 0, "Paired raw pen reading");
+    private static ReportReading Reading(double time) => new((long)Math.Round(time * Stopwatch.Frequency / 1000), new(100, 100), default(Point2), 0);
 
     [Fact]
     public void BurstProgressUsesEligibleReportSpanAndBothMinima()
@@ -102,7 +102,7 @@ public class OrientationVisualTests
         capture.Start(0);
         capture.Read(Reading(0));
         capture.Read(Reading(10));
-        capture.Previous();
+        capture.Move(-1);
         Assert.Null(capture.Snapshot(11).AcceptedAtMs);
         Assert.Equal(CaptureCue.Ready, CaptureFeedback.Resolve(capture.Snapshot(11), Reading(0), 3, 11).Cue);
         capture.Start(11);
@@ -122,7 +122,7 @@ public class OrientationVisualTests
     [Fact]
     public void ReadinessUsesTheReportedCoordinateCircleAndNeedsAFreshPenReading()
     {
-        var state = new CaptureProgress(1, 1, 20, default, new(40, 0), 0, false, "")
+        var state = new CaptureProgress(1, 1, 20, default, 0, false)
         {
             RequestedTilt = new(40, 0)
         };
@@ -148,7 +148,8 @@ public class OrientationVisualTests
         capture.Start(0);
         capture.Read(Reading(0));
         capture.Read(Reading(10));
-        capture.Previous();
+        capture.Move(-1);
+        Assert.True(capture.Snapshot(11).Measured);
         capture.Start(12);
         capture.Read(Reading(12));
         capture.Read(Reading(22));
@@ -169,18 +170,22 @@ public class OrientationVisualTests
     }
 
     [Fact]
-    public void FailedMeshStorageKeepsARecoveryHintAndNeverAppearsAccepted()
+    public void UnusableTiltCoverageSaysHowToRecoverAndNeverAppearsAccepted()
     {
-        var state = new CaptureProgress(4, 4, 20, default, new(50, 270), 0, false,
-            "Tilt mesh does not retain every distinct sample; recapture unusable or collinear coverage.")
+        var draft = new CaptureDraft(Settings with { TiltDirections = 3, TiltLevels = 1 }, Geometry);
+        for (int i = 0; i < 3; i++)
+            draft.Store(new(draft.CurrentTarget, new(i, 0)));
+        var problem = Assert.Throws<CalibrationException>(() => draft.Store(new(draft.CurrentTarget, new(3, 0)))).Message;
+        Assert.Contains("go back and measure a pose again", problem);
+        Assert.Equal(3, draft.CapturedCount);
+
+        var state = new CaptureProgress(3, 3, 20, default, 0, false, problem)
         {
             BurstStatus = CaptureBurstStatus.Retry,
             AcceptedAtMs = 999
         };
         var feedback = CaptureFeedback.Resolve(state, Reading(0), 3, 1000);
         Assert.Equal(CaptureCue.Retry, feedback.Cue);
-        Assert.Contains("coverage", feedback.Hint);
-        Assert.Contains("revisit", feedback.Hint);
-        Assert.Equal("Tilt mesh does not retain every distinct sample; recapture unusable or collinear coverage.", state.Message);
+        Assert.Equal(problem, feedback.Hint);
     }
 }

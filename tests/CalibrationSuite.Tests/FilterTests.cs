@@ -134,10 +134,9 @@ public class FilterTests
 
     [Theory]
     [InlineData("")]
-    [InlineData("""{"mode":"identity"}""")]
     [InlineData("broken")]
-    [InlineData("""{"mode":"unknown"}""")]
-    public void IdentityAndInvalidDataPreservePosition(string json)
+    [InlineData("{}")]
+    public void EmptyAndInvalidDataPreservePosition(string json)
     {
         IDeviceReport report = new TiltTabletReport { Position = new(500, 500) };
         Filter(json).Consume(report);

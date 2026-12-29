@@ -82,7 +82,6 @@ public class IntegrationTests
         var reading = ReportReadingFactory.Read(report, 1);
         Assert.Null(reading.Tilt);
         Assert.Equal(ReadingKind.Paired, reading.Kind);
-        Assert.Contains("no tilt reported", reading.Status);
     }
 
     [Fact]

@@ -8,7 +8,8 @@ public enum ReadingKind
 {
     Paired, Auxiliary, Rejected
 }
-public sealed record ReportReading(long Timestamp, Point2? Position, Point2? Tilt, uint? Pressure, string Status,
+// Problem says why a report was rejected, as shown beside the crosshair.
+public sealed record ReportReading(long Timestamp, Point2? Position, Point2? Tilt, uint? Pressure, string Problem = "",
     ReadingKind Kind = ReadingKind.Paired, string? ReportType = null);
 
 public static class ReportReadingFactory
@@ -31,16 +32,15 @@ public static class ReportReadingFactory
         Point2? position = (report as IAbsolutePositionReport)?.Position;
         Point2? tilt = (report as ITiltReport)?.Tilt;
         uint? pressure = (report as ITabletReport)?.Pressure;
-        var (kind, status) = report switch
+        var (kind, problem) = report switch
         {
-            OutOfRangeReport => (ReadingKind.Rejected, "Out of range"),
-            IProximityReport { NearProximity: false } => (ReadingKind.Rejected, "Proximity lost"),
-            IEraserReport { Eraser: true } => (ReadingKind.Rejected, "Eraser — nib calibration unavailable"),
-            _ when position == null && tilt == null => (ReadingKind.Auxiliary, "Auxiliary report — no pen position"),
-            _ when position == null => (ReadingKind.Rejected, "Unsupported pen report — position missing"),
-            _ when position is { IsFinite: false } || tilt is { IsFinite: false } => (ReadingKind.Rejected, "Nonfinite pen reading"),
-            _ => (ReadingKind.Paired, tilt == null ? "Raw pen position — no tilt reported" : "Raw pen position and tilt")
+            OutOfRangeReport or IProximityReport { NearProximity: false } => (ReadingKind.Rejected, "Pen left range · return it, then Space"),
+            IEraserReport { Eraser: true } => (ReadingKind.Rejected, "Use the nib, not the eraser"),
+            _ when position == null && tilt == null => (ReadingKind.Auxiliary, ""),
+            _ when position == null => (ReadingKind.Rejected, "This report has no pen position"),
+            _ when position is { IsFinite: false } || tilt is { IsFinite: false } => (ReadingKind.Rejected, "Invalid reading · return the pen, then Space"),
+            _ => (ReadingKind.Paired, "")
         };
-        return new(timestamp, position, tilt, pressure, status, kind, report.GetType().FullName);
+        return new(timestamp, position, tilt, pressure, problem, kind, report.GetType().FullName);
     }
 }

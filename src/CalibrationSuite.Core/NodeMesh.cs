@@ -114,7 +114,7 @@ public sealed class NodeMesh
             return errors[a] * (1 - v - w) + errors[b] * v + errors[c] * w;
         }
 
-        // Boundary edges include collinear captured vertices, retaining their measured errors.
+        // Beyond the measured tilts, use the nearest point on their outline: extending the slope would let errors grow without limit.
         double nearest = double.PositiveInfinity;
         Point2 error = default;
         foreach (var boundaryEdge in boundary)

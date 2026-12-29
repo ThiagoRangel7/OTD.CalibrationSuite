@@ -32,6 +32,7 @@ public sealed class DaemonConnection : IAcquisitionDaemon
         };
     }
 
+    // OTD cannot cancel a pending connection, so every retry waits for the same one.
     public Task Connect()
     {
         if (connecting?.IsFaulted == true)
@@ -44,6 +45,7 @@ public sealed class DaemonConnection : IAcquisitionDaemon
         if (!client.IsConnected)
             await client.Connect().ConfigureAwait(false);
         AppInfo.Current = await Daemon.GetApplicationInfo().ConfigureAwait(false);
+        // Rebuilding a report needs its type, which can come from an installed plugin.
         AppInfo.PluginManager = new DesktopPluginManager();
         AppInfo.PluginManager.Load();
         Daemon.DeviceReport += (_, report) => DeviceReport?.Invoke(this, report);

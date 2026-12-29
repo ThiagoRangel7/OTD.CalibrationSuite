@@ -44,6 +44,24 @@ internal static class Ui
         Child = content
     };
     // Adding zero after rounding keeps tiny negative values from showing as -0.0.
-    public static string Pair(Point2? value) => value is { } p ? $"({Math.Round(p.X, 1) + 0:F1}; {Math.Round(p.Y, 1) + 0:F1})" : "—";
+    public static string Pair(Point2? value, int decimals = 1)
+    {
+        string Number(double number) => (Math.Round(number, decimals) + 0).ToString("F" + decimals);
+        return value is { } p ? $"({Number(p.X)}; {Number(p.Y)})" : "—";
+    }
+    public static Pen Line(string color, double width, DashStyle? dash = null)
+    {
+        var pen = new Pen(Brush(color), width);
+        if (dash != null)
+            pen.DashStyle = dash;
+        pen.Freeze();
+        return pen;
+    }
+    // Four arms that leave the center free for the nib.
+    public static void DrawCrosshair(DrawingContext dc, Pen pen, Point center)
+    {
+        foreach (var arm in new Vector[] { new(-1, 0), new(1, 0), new(0, -1), new(0, 1) })
+            dc.DrawLine(pen, center + arm * 7, center + arm * 20);
+    }
     public static void Primary(Button button) => button.SetResourceReference(FrameworkElement.StyleProperty, "PrimaryButton");
 }

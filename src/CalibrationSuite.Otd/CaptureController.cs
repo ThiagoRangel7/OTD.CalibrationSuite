@@ -3,14 +3,22 @@ using CalibrationSuite.Core;
 
 namespace CalibrationSuite.Otd;
 
-public sealed record CaptureProgress(int Index, int Captured, int Total, Point2 Target, RequestedPose Pose,
-    int BurstSamples, bool Complete, string Message)
+public sealed record CaptureProgress(int Index, int Captured, int Total, Point2 Target,
+    int BurstSamples, bool Complete, string Problem = "")
 {
     public CaptureBurstStatus BurstStatus
     {
         get; init;
     }
     public bool Active => BurstStatus == CaptureBurstStatus.Capturing;
+    public bool Measured
+    {
+        get; init;
+    }
+    public int NewMeasurements
+    {
+        get; init;
+    }
     public double BurstProgress
     {
         get; init;
@@ -61,9 +69,10 @@ public sealed class CaptureController(CaptureDraft draft)
             }
             if (reading is not { Kind: ReadingKind.Paired, Position: { } position })
             {
-                burst.Reject(time, reading.Status);
+                burst.Reject(time, reading.Problem);
                 return;
             }
+            // OTD does not say whether a tablet reports tilt, so the first pen report decides for the session.
             if (reportsTilt == null)
             {
                 reportsTilt = reading.Tilt.HasValue;
@@ -72,7 +81,7 @@ public sealed class CaptureController(CaptureDraft draft)
             }
             if (draft.UsesTilt && reading.Tilt == null)
             {
-                burst.Reject(time, "Tilt missing from pen report");
+                burst.Reject(time, "No tilt in this report · Space retries");
                 return;
             }
 
@@ -85,7 +94,7 @@ public sealed class CaptureController(CaptureDraft draft)
                 draft.Store(sample);
                 accepted = (time, index);
             }
-            catch (CalibrationException ex) { burst.Cancel(ex.Message, retry: true); }
+            catch (CalibrationException ex) { burst.Fail(ex.Message); }
         }
     }
 
@@ -95,12 +104,12 @@ public sealed class CaptureController(CaptureDraft draft)
             return !draft.Complete && burst.Start(draft.RequestedTilt, now);
     }
 
-    public void Previous()
+    public void Move(int poses)
     {
         lock (sync)
         {
-            burst.Cancel("Previous pose — press Space to replace its measurement.");
-            draft.Previous();
+            burst.Cancel();
+            draft.Move(poses);
             accepted = null;
         }
     }
@@ -109,7 +118,7 @@ public sealed class CaptureController(CaptureDraft draft)
     {
         lock (sync)
         {
-            burst.Cancel("Capture restarted — press Space when ready.");
+            burst.Cancel();
             draft.Restart();
             accepted = null;
         }
@@ -118,7 +127,7 @@ public sealed class CaptureController(CaptureDraft draft)
     public void Stop()
     {
         lock (sync)
-            burst.Cancel("Burst cancelled. Completed measurements are preserved.");
+            burst.Cancel();
     }
 
     public CaptureProgress Snapshot(double now)
@@ -126,9 +135,11 @@ public sealed class CaptureController(CaptureDraft draft)
         lock (sync)
         {
             burst.CheckTimeout(now);
-            return new(draft.CurrentIndex, draft.CapturedCount, draft.Total, draft.CurrentTarget, draft.CurrentPose,
-                burst.Count, draft.Complete, burst.Message)
+            return new(draft.CurrentIndex, draft.CapturedCount, draft.Total, draft.CurrentTarget,
+                burst.Count, draft.Complete, burst.Problem)
             {
+                Measured = draft.Sample(draft.CurrentIndex) != null,
+                NewMeasurements = draft.NewCount,
                 BurstStatus = burst.Status,
                 BurstProgress = burst.Progress,
                 BurstDurationMs = burst.DurationMs,

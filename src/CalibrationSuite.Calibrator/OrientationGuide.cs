@@ -9,13 +9,13 @@ namespace CalibrationSuite.Calibrator;
 // DIP widths even when the guide scales; report acquisition stays outside this view.
 public sealed class OrientationGuide : FrameworkElement
 {
-    private static readonly Pen NibLine = Line("#F0F6FF", 1);
-    private static readonly Pen LiveLine = Line("#73DEFF", 1);
-    private static readonly Pen TargetLine = Line("#FFD18B", 1);
-    private static readonly Pen ReadyLine = Line("#76E7C2", 1);
-    private static readonly Pen ReadyRetryLine = Line("#76E7C2", 1, DashStyles.Dash);
-    private static readonly Pen WaitingLine = Line("#91A0B5", 1, DashStyles.Dot);
-    private static readonly Pen RetryLine = Line("#FFD18B", 1, DashStyles.Dash);
+    private static readonly Pen NibLine = Ui.Line("#F0F6FF", 1);
+    private static readonly Pen LiveLine = Ui.Line("#73DEFF", 1);
+    private static readonly Pen TargetLine = Ui.Line("#FFD18B", 1);
+    private static readonly Pen ReadyLine = Ui.Line("#76E7C2", 1);
+    private static readonly Pen ReadyRetryLine = Ui.Line("#76E7C2", 1, DashStyles.Dash);
+    private static readonly Pen WaitingLine = Ui.Line("#91A0B5", 1, DashStyles.Dot);
+    private static readonly Pen RetryLine = Ui.Line("#FFD18B", 1, DashStyles.Dash);
     private readonly MatrixTransform placement = new();
     private Geometry outline = Geometry.Empty;
     private Geometry? outlineStroke;
@@ -104,8 +104,7 @@ public sealed class OrientationGuide : FrameworkElement
         };
         // Keep the live tip distinct from the tolerance boundary in every state.
         dc.DrawGeometry(null, stateLine, outline);
-        foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) })
-            dc.DrawLine(stateLine, new(center.X + dx * 7, center.Y + dy * 7), new(center.X + dx * 20, center.Y + dy * 20));
+        Ui.DrawCrosshair(dc, stateLine, center);
 
         // Small end caps distinguish readiness by shape as well as color.
         if (cue == CaptureCue.Ready || cue == CaptureCue.Retry && readyToRetry)
@@ -142,14 +141,5 @@ public sealed class OrientationGuide : FrameworkElement
                 dc.DrawEllipse(null, LiveLine, tip, 1, 1);
         }
         dc.DrawEllipse(null, NibLine, center, 2, 2);
-    }
-
-    private static Pen Line(string color, double width, DashStyle? dash = null)
-    {
-        var pen = new Pen(Ui.Brush(color), width);
-        if (dash != null)
-            pen.DashStyle = dash;
-        pen.Freeze();
-        return pen;
     }
 }

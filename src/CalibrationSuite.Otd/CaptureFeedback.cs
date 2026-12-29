@@ -32,30 +32,16 @@ public sealed record CaptureFeedback(CaptureCue Cue, string Symbol, string Headi
         if (state.Active)
             return Feedback(CaptureCue.Capturing, "◷", "Capturing", "Hold the nib and pen still");
         if (state.BurstStatus == CaptureBurstStatus.Retry)
-            return Feedback(CaptureCue.Retry, "↻", ready ? "Ready to retry" : "Try again", ShortReason(state.Message));
+            return Feedback(CaptureCue.Retry, "↻", ready ? "Ready to retry" : "Try again", state.Problem);
         if (state.AcceptedAtMs is { } accepted && now >= accepted && now - accepted < 850)
             return Feedback(CaptureCue.Accepted, "✓", "Captured", "Next pose · Space when ready");
         if (!available)
-            return Feedback(CaptureCue.Waiting, "…", "Waiting for pen", reading == null ? "Return the nib · progress is kept" : ShortReason(reading.Status));
+            return Feedback(CaptureCue.Waiting, "…", "Waiting for pen", reading == null ? "Return the nib · progress is kept" : reading.Problem);
+        if (ready && state.Measured)
+            return Feedback(CaptureCue.Ready, "◎", "Already measured", "Space measures this pose again");
         if (ready && !state.UsesTilt)
             return Feedback(CaptureCue.Ready, "◎", "Position only", "Use your normal grip · Space to capture");
         return ready ? Feedback(CaptureCue.Ready, "◎", "Pose ready", "Nib on crosshair · Space to capture")
             : Feedback(CaptureCue.Adjusting, "↗", "Adjust the pen", reading!.Tilt == null ? "Tilt missing · return the pen" : "Arrow tip inside the amber circle");
     }
-
-    private static string ShortReason(string reason) => reason switch
-    {
-        _ when reason.StartsWith("Report gap", StringComparison.Ordinal) => "Report gap · return the pen, then Space",
-        _ when reason.StartsWith("Capture timed out", StringComparison.Ordinal) => "Too few reports or too little time · Space retries",
-        _ when reason.StartsWith("Pose left", StringComparison.Ordinal) => "Pose moved outside tolerance · Space retries",
-        _ when reason.StartsWith("Movement too large", StringComparison.Ordinal) => "Too much movement · hold still, then Space",
-        _ when reason.StartsWith("Duplicate measured", StringComparison.Ordinal) => "Tilt poses overlap · Backspace to recapture",
-        _ when reason.StartsWith("Tilt triangle", StringComparison.Ordinal) || reason.StartsWith("Tilt mesh", StringComparison.Ordinal)
-            || reason.StartsWith("Tilt boundary", StringComparison.Ordinal)
-            || reason.StartsWith("Unusable tilt geometry", StringComparison.Ordinal) => "Unusable tilt coverage · revisit earlier poses",
-        _ when reason.StartsWith("Nonfinite", StringComparison.Ordinal) => "Invalid reading · return the pen, then Space",
-        _ when reason.StartsWith("Eraser", StringComparison.Ordinal) => "Use the nib · Space retries",
-        _ when reason.StartsWith("Proximity", StringComparison.Ordinal) || reason.StartsWith("Out of range", StringComparison.Ordinal) => "Pen left range · return it, then Space",
-        _ => reason
-    };
 }

@@ -18,14 +18,8 @@ internal static class CoreFixtures
         error ??= (_, _) => new(2, 3);
         rows ??= [150, 850];
         columns ??= [150, 850];
-        return new()
-        {
-            Mode = "measured",
-            SourceGeometry = Geometry,
-            Grid = new(rows, columns),
-            Nodes = rows.Select(y => columns.Select(x =>
-                new CalibrationNode(Samples(new(x, y), t => error(new(x, y), t)))).ToArray()).ToArray()
-        };
+        return new(Geometry, new(rows, columns), rows.Select(y => columns.Select(x =>
+            new CalibrationNode(Samples(new(x, y), t => error(new(x, y), t)))).ToArray()).ToArray());
     }
 
     public static void Near(Point2 expected, Point2 actual, double tolerance = 1e-9)

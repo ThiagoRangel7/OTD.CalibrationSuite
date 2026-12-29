@@ -48,9 +48,8 @@ public sealed class MainWindow : Window
             actions.Children.Add(button);
         }
         Ui.Primary(start);
-        start.ToolTip = "Aim with the physical nib. Disable other filters during capture, then restore them.";
         copy.ToolTip = CalibrationWorkspace.CopyReminder;
-        var setupHint = Ui.Text("Close OTD's debugger. Aim with the nib; you may lift or pause between captures. Disable other filters, then restore them.", 12, Ui.Muted);
+        var setupHint = Ui.Text("Close OTD's tablet debugger. Aim with the nib; you may lift or pause between captures.", 12, Ui.Muted);
         setupHint.Margin = new(0, 0, 0, 12);
         state.Margin = new(0, 0, 0, 4);
         var saveHint = Ui.Text("Accepted data → Copy → paste in OTD → Save. Measurements stay in this app session until saved in OTD.", 12, Ui.Muted);
@@ -158,48 +157,60 @@ public sealed class MainWindow : Window
 
     private async Task CaptureAsync(bool newCapture, bool openReview = true)
     {
-        if (running || restartRequired || lifetime.IsCancellationRequested)
-            return;
         if (newCapture && (workspace.Session != null || workspace.Candidate != null)
             && MessageBox.Show(this, "Start a new calibration and discard unaccepted measurements? Accepted data is preserved.",
                 "New calibration", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
-        running = true;
-        Refresh();
-        CaptureWindow? window = null;
-        bool complete = false;
-        try
+        await AcquireAsync((tablet, geometry, session, display) =>
         {
-            var tablet = TabletSelection.Single(await daemon.GetTablets().WaitAsync(TimeSpan.FromSeconds(3), lifetime.Token));
-            lifetime.Token.ThrowIfCancellationRequested();
-            var geometry = CaptureDevice.Geometry(tablet);
-            var display = DisplayGeometry.ForWindow(this);
             if (newCapture)
                 workspace.Begin(settings.Read(), geometry);
             var draft = workspace.Session ?? throw new CalibrationException("No unfinished capture to resume.");
             if (!draft.Geometry.Matches(geometry))
                 throw new CalibrationException("Tablet geometry changed. Start a new calibration.");
-            if (!draft.Complete)
-            {
-                var controller = new CaptureController(draft);
-                acquisition = new(daemon, tablet);
-                acquisition.Reading += controller.Read;
-                window = new(acquisition, controller, draft, tablet.Properties.Name, display)
-                {
-                    Owner = this
-                };
-                window.GeometryChanged += CancelForDisplayChange;
-                window.Show();
-                status.Text = await acquisition.RunAsync();
-                restartRequired = acquisition.RestartRequired;
-            }
-            if (draft.Complete)
-            {
-                workspace.Finish();
-                complete = true;
-            }
+            var controller = new CaptureController(draft);
+            session.Reading += controller.Read;
+            return new CaptureWindow(session, controller, draft, tablet.Properties.Name, display);
+        });
+        if (workspace.Session is not { Complete: true })
+            return;
+        workspace.Finish();
+        Refresh();
+        if (openReview && !lifetime.IsCancellationRequested)
+            await ReviewAsync();
+    }
+
+    private Task<bool> CompareAsync(CaptureDraft draft) => AcquireAsync((_, geometry, session, display) =>
+        new CompareWindow(session, PreparedCalibration.Prepare(draft.ToData(), geometry), geometry, display));
+
+    // Keeps the window open while OTD sends raw reports. False when something other than the user ended it.
+    private async Task<bool> AcquireAsync(Func<TabletReference, SourceGeometry, AcquisitionSession, DisplayGeometry, FullScreenWindow> open)
+    {
+        if (running || restartRequired || lifetime.IsCancellationRequested)
+            return false;
+        running = true;
+        Refresh();
+        FullScreenWindow? window = null;
+        bool closed = false;
+        try
+        {
+            var tablet = TabletSelection.Single(await daemon.GetTablets().WaitAsync(TimeSpan.FromSeconds(3), lifetime.Token));
+            lifetime.Token.ThrowIfCancellationRequested();
+            acquisition = new(daemon, tablet);
+            window = open(tablet, CaptureDevice.Geometry(tablet), acquisition, DisplayGeometry.ForWindow(this));
+            window.Owner = this;
+            window.GeometryChanged += CancelForDisplayChange;
+            window.Closed += (_, _) => closed = true;
+            window.Show();
+            status.Text = await acquisition.RunAsync();
+            restartRequired = acquisition.RestartRequired;
+            return closed;
         }
-        catch (Exception ex) { status.Text = ex.Message; }
+        catch (Exception ex)
+        {
+            status.Text = ex.Message;
+            return false;
+        }
         finally
         {
             window?.Close();
@@ -209,17 +220,23 @@ public sealed class MainWindow : Window
             if (lifetime.IsCancellationRequested)
                 Close();
         }
-        if (complete && openReview && !lifetime.IsCancellationRequested)
-            await ReviewAsync();
     }
 
     private async Task ReviewAsync()
     {
+        CaptureDraft? compared = null;
         while (!lifetime.IsCancellationRequested)
         {
-            var window = new ReviewWindow(workspace) { Owner = this };
+            var window = new ReviewWindow(workspace, compared) { Owner = this };
             window.ShowDialog();
             Refresh();
+            compared = window.CompareRequested;
+            if (compared != null)
+            {
+                if (await CompareAsync(compared))
+                    continue;
+                return;
+            }
             if (!window.RecaptureRequested)
                 return;
             await CaptureAsync(false, openReview: false);

@@ -30,12 +30,6 @@ public sealed class PreparedCalibration
 
     public static PreparedCalibration Prepare(CalibrationData data, SourceGeometry geometry)
     {
-        if (data.Mode == "identity")
-            return Identity;
-        if (data.Mode != "measured")
-            throw new CalibrationException("Unsupported calibration mode.");
-        if (data.SourceGeometry == null || data.Grid == null || data.Nodes == null)
-            throw new CalibrationException("Measured data requires sourceGeometry, grid, and nodes.");
         geometry.Validate();
         data.SourceGeometry.Validate();
         if (!data.SourceGeometry.Matches(geometry))
@@ -62,7 +56,7 @@ public sealed class PreparedCalibration
 
     private static double[] ValidateAxis(double[] values, double maximum, string name)
     {
-        if (values is not { Length: >= 2 })
+        if (values.Length < 2)
             throw new CalibrationException($"Require at least two {name} coordinates.");
         for (int i = 0; i < values.Length; i++)
             if (!double.IsFinite(values[i]) || values[i] < 0 || values[i] > maximum || (i > 0 && values[i] <= values[i - 1]))
@@ -70,6 +64,7 @@ public sealed class PreparedCalibration
         return [.. values];
     }
 
+    // Looks the error up at the reported position, not at the corrected one, so a steep change leaves a small remainder.
     public Point2 Correct(Point2 position, Point2 tilt)
     {
         if (IsIdentity || !position.IsFinite || RequiresTilt && !tilt.IsFinite)

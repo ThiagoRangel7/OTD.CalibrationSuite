@@ -19,7 +19,9 @@ public sealed class CaptureView : Grid
     private readonly TextBlock address = Text("", 15), count = Text("", 12, true);
     private readonly TextBlock symbol = Text("", 20), heading = Text("", 14), hint = Text("", 12);
     private readonly TextBlock requested = Text("", 13), current = Text("", 13);
-    private readonly TextBlock raw = Text("", 12, true), keys = Text("Space capture · Backspace previous\nR restart · Esc return / keep progress", 12);
+    private readonly TextBlock readings = Text("", 12, true), keys = Text("Space capture · ← → choose pose\nR start over · Esc return / keep progress", 12);
+    private readonly TextBlock restartHeading = Text("", 18);
+    private readonly Border restartPrompt;
     private readonly ProgressBar overall = new()
     {
         Height = 4,
@@ -31,7 +33,7 @@ public sealed class CaptureView : Grid
     private CaptureProgress? snapshot;
     private Size layoutSize;
     private Point2 feedbackAnchor;
-    private RequestedPose? feedbackPose;
+    private Point2? feedbackTilt;
     private Rect feedbackBounds = Rect.Empty;
 
     private static TextBlock Text(string value, double size, bool muted = false) => Ui.Text(value, size, Ui.Brush(muted ? "#BDCDDF" : "#F0F6FF"));
@@ -89,12 +91,12 @@ public sealed class CaptureView : Grid
                 }
             }
         };
-        raw.Margin = new(0, 0, 0, 8);
+        readings.Margin = new(0, 0, 0, 8);
         keys.Foreground = Ui.Brush("#DDE9F8");
         details = new Border
         {
             Name = "CaptureDetails",
-            Child = new StackPanel { Children = { raw, keys } },
+            Child = new StackPanel { Children = { readings, keys } },
             CornerRadius = new(10),
             Background = Ui.Brush("#1C2A3D"),
             BorderBrush = Ui.Brush("#40546F"),
@@ -103,12 +105,30 @@ public sealed class CaptureView : Grid
         };
         foreach (var element in new UIElement[] { guide, feedback, hud, details })
             canvas.Children.Add(element);
+        restartHeading.FontWeight = FontWeights.SemiBold;
+        restartHeading.Margin = new(0, 0, 0, 6);
+        restartPrompt = new Border
+        {
+            Name = "RestartPrompt",
+            Child = new StackPanel { Children = { restartHeading, Text("Press R again to erase. Any other key keeps them.", 14) } },
+            CornerRadius = new(12),
+            Background = Ui.Brush("#1C2A3D"),
+            BorderBrush = Ui.Brush("#FFD18B"),
+            BorderThickness = new(1),
+            Padding = new(20),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed
+        };
+        Children.Add(restartPrompt);
         SizeChanged += (_, _) => Place();
     }
 
-    public void Update(CaptureProgress state, ReportReading? latest, double now)
+    public void Update(CaptureProgress state, ReportReading? latest, double now, bool confirmingRestart = false)
     {
         snapshot = state;
+        restartPrompt.Visibility = confirmingRestart ? Visibility.Visible : Visibility.Collapsed;
+        restartHeading.Text = $"Erase {state.NewMeasurements} measurement{(state.NewMeasurements == 1 ? "" : "s")}?";
         Point2? tilt = latest is { Kind: ReadingKind.Paired } ? latest.Tilt : null;
         int poseCount = state.Total / (settings.RowCount * settings.ColumnCount);
         var cue = CaptureFeedback.Resolve(state, latest, settings.TiltTolerance, now);
@@ -129,15 +149,16 @@ public sealed class CaptureView : Grid
         if (cue.Cue == CaptureCue.Accepted && state.AcceptedIndex is { } acceptedIndex)
             hint.Text = $"Target {acceptedIndex / poseCount + 1} · pose {acceptedIndex % poseCount + 1} captured";
         address.Text = $"Target {state.Index / poseCount + 1} / {settings.RowCount * settings.ColumnCount} · Pose {state.Index % poseCount + 1} / {poseCount}";
-        count.Text = $"{state.Captured} / {state.Total} measurements";
+        count.Text = $"{state.Captured} / {state.Total} measurements" + (state.Measured ? " · this pose is measured" : "");
         overall.Maximum = state.Total;
         overall.Value = state.Captured;
-        requested.Text = state.RequestedTilt is { } targetTilt ? $"Tilt target: {Ui.Pair(targetTilt)}" : "Positions only · normal grip";
+        requested.Text = state.RequestedTilt is { } targetTilt ? $"Tilt target: {Ui.Pair(targetTilt)}°" : "Positions only · normal grip";
         current.Text = state.ReportsTilt == false ? "OTD reports no tilt · tilt blocked"
             : state.UsesTilt ? "Reported tilt · X → / Y ↑" : "Tilt capture disabled";
         static Point2? Finite(Point2? p) => p is { IsFinite: true } ? p : null;
         var position = Finite(latest?.Position);
-        raw.Text = $"Target     {Ui.Pair(state.Target)} raw\nPosition  {Ui.Pair(position)} raw\nTilt          {Ui.Pair(Finite(latest?.Tilt))} reported\nError       {Ui.Pair(position - state.Target)} raw\nBurst       {state.BurstSamples} reports · {state.BurstDurationMs:F0} ms";
+        string Millimeters(Point2? value) => Ui.Pair(value is { } p ? geometry.ToMillimeters(p) : null, 2) + " mm";
+        readings.Text = $"Target     {Millimeters(state.Target)}\nPosition  {Millimeters(position)}\nError       {Millimeters(position - state.Target)}\nTilt          {Ui.Pair(Finite(latest?.Tilt))}°\nBurst       {state.BurstSamples} reports · {state.BurstDurationMs:F0} ms";
         guide.Update(state.RequestedTilt, state.UsesTilt ? tilt : null,
             settings.TiltTolerance, settings.TiltRange + settings.TiltTolerance,
             cue.GuideCue, state.BurstProgress, cue.ReadyToRetry);
@@ -157,9 +178,9 @@ public sealed class CaptureView : Grid
             hud.Padding = new(compact ? 10 : 16);
             address.FontSize = compact ? 12 : 15;
             count.FontSize = compact ? 11 : 12;
-            foreach (var text in new[] { raw, keys, requested, current })
+            foreach (var text in new[] { readings, keys, requested, current })
                 text.FontSize = compact ? 11 : 13;
-            raw.LineHeight = keys.LineHeight = compact ? 13 : 17;
+            readings.LineHeight = keys.LineHeight = compact ? 13 : 17;
             details.Width = hud.Width;
             details.Padding = new(compact ? 9 : 12);
             guide.Width = ActualWidth;
@@ -178,11 +199,11 @@ public sealed class CaptureView : Grid
         Canvas.SetLeft(details, secondary.Left);
         Canvas.SetTop(details, secondary.Top);
         guide.Place(target, CaptureOverlay.GuidanceRadius(ActualWidth, ActualHeight, target, primary, secondary));
-        PlaceFeedback(target, snapshot.Pose, new(primary.Left, primary.Top, primary.Width, primary.Height),
+        PlaceFeedback(target, snapshot.RequestedTilt, new(primary.Left, primary.Top, primary.Width, primary.Height),
             new(secondary.Left, secondary.Top, secondary.Width, secondary.Height));
     }
 
-    private void PlaceFeedback(Point2 target, RequestedPose requestedPose, Rect primary, Rect secondary)
+    private void PlaceFeedback(Point2 target, Point2? requestedTilt, Rect primary, Rect secondary)
     {
         double width = feedback.Width, height = feedback.Height;
         var viewport = new Rect(4, 4, Math.Max(0, ActualWidth - 8), Math.Max(0, ActualHeight - 8));
@@ -190,7 +211,7 @@ public sealed class CaptureView : Grid
             && !bounds.IntersectsWith(secondary) && !guide.OverlapsGuidance(bounds);
 
         // Keep a valid placement while the pen moves; the caption should not jitter.
-        if (target != feedbackAnchor || requestedPose != feedbackPose || !Clear(feedbackBounds))
+        if (target != feedbackAnchor || requestedTilt != feedbackTilt || !Clear(feedbackBounds))
         {
             var candidates = new List<Rect>();
             foreach (double gap in new[] { 36d, 52, 76 })
@@ -211,7 +232,7 @@ public sealed class CaptureView : Grid
             }
             feedbackBounds = candidates.FirstOrDefault(Clear, candidates[0]);
             feedbackAnchor = target;
-            feedbackPose = requestedPose;
+            feedbackTilt = requestedTilt;
         }
         Canvas.SetLeft(feedback, feedbackBounds.Left);
         Canvas.SetTop(feedback, feedbackBounds.Top);

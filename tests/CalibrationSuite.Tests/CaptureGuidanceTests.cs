@@ -6,8 +6,8 @@ namespace CalibrationSuite.Tests;
 
 public class CaptureGuidanceTests
 {
-    private static ReportReading Reading(float x) => new(0, new(10, 20), new(x, 0), 0, "Pen");
-    private static CaptureProgress State => new(1, 1, 20, default, new(20, 0), 0, false, "Captured.")
+    private static ReportReading Reading(float x) => new(0, new(10, 20), new(x, 0), 0);
+    private static CaptureProgress State => new(1, 1, 20, default, 0, false)
     {
         RequestedTilt = new(20, 0),
         AcceptedAtMs = 1000,
@@ -33,12 +33,12 @@ public class CaptureGuidanceTests
         var feedback = CaptureFeedback.Resolve(State with
         {
             BurstStatus = CaptureBurstStatus.Retry,
-            Message = "Pose left the tilt tolerance"
+            Problem = "What went wrong"
         }, Reading(x), 8, 1010);
         Assert.Equal(CaptureCue.Retry, feedback.Cue);
         Assert.Equal(ready, feedback.ReadyToRetry);
         Assert.Equal(heading, feedback.Heading);
-        Assert.Contains("Pose", feedback.Hint);
+        Assert.Equal("What went wrong", feedback.Hint);
     }
 
     [Fact]

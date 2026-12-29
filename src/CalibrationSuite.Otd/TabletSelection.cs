@@ -12,7 +12,7 @@ public static class TabletSelection
         _ => throw new InvalidOperationException("Connect only the display tablet being calibrated; disconnect other tablets.")
     };
 
-    // Use OTD's serialized contract, including dictionary contents and ordered lists.
+    // Compares what OTD serializes instead of repeating its fields here. This only runs during acquisition.
     public static Func<TabletReference?, bool> CreateMatcher(TabletReference tablet)
     {
         var expected = JToken.FromObject(tablet);

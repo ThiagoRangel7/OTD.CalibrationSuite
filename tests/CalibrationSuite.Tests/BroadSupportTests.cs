@@ -22,7 +22,7 @@ public class BroadSupportTests
         CaptureTimeoutMs = 100
     };
     private static ReportReading Reading(double time, Point2 position, Point2? tilt) =>
-        new((long)Math.Round(time * Stopwatch.Frequency / 1000), position, tilt, 0, "Pen");
+        new((long)Math.Round(time * Stopwatch.Frequency / 1000), position, tilt, 0);
 
     [Theory]
     [InlineData(false)]
@@ -113,12 +113,7 @@ public class BroadSupportTests
     public void PositionOnlyCorrectionIgnoresUnusableTiltAndTiltDataNeedsTilt()
     {
         var data = CoreFixtures.Data();
-        foreach (var row in data.Nodes!)
-            foreach (var node in row)
-                node.Samples[0] = node.Samples[0] with
-                {
-                    RequestedPose = new(90)
-                };
+
         var tiltFilter = new CalibrationFilter { Tablet = Tablet(), CalibrationJson = data.ToJson() };
         tiltFilter.Initialize();
         IDeviceReport missing = new TabletReport { Position = new(500, 500) };
@@ -172,7 +167,7 @@ public class BroadSupportTests
         var data = CoreFixtures.Data();
         for (int r = 0; r < 2; r++)
             for (int c = 0; c < 2; c++)
-                data.Nodes![r][c] = new([data.Nodes[r][c].Samples[0]]);
+                data.Nodes[r][c] = new([data.Nodes[r][c].Samples[0]]);
         var filter = new CalibrationFilter { Tablet = tablet, CalibrationJson = data.ToJson() };
         filter.Initialize();
         foreach (var report in reports)

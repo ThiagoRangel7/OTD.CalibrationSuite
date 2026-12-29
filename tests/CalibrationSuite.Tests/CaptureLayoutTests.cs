@@ -15,12 +15,14 @@ public class CaptureLayoutTests
         Assert.Equal([1500, 10000, 18500], grid.PreTransformColumnCoordinates);
         var poses = settings.CreatePoses();
         Assert.Equal(153, grid.PreTransformRowCoordinates.Length * grid.PreTransformColumnCoordinates.Length * poses.Length);
-        Assert.Equal(new RequestedPose(0), poses[0]);
-        Assert.Equal(new RequestedPose(20, 0), poses[1]);
-        Assert.Equal(new RequestedPose(40, 0), poses[2]);
-        Assert.Equal(new RequestedPose(20, 45), poses[3]);
-        Assert.Equal(new RequestedPose(20, 315), poses[15]);
-        Assert.Equal(new RequestedPose(40, 315), poses[^1]);
+        double shallow = 20 / Math.Sqrt(2), steep = 40 / Math.Sqrt(2);
+        Assert.Equal(17, poses.Length);
+        Assert.Equal(default, poses[0]);
+        Near(new(20, 0), poses[1]);
+        Near(new(40, 0), poses[2]);
+        Near(new(shallow, shallow), poses[3]);
+        Near(new(shallow, -shallow), poses[15]);
+        Near(new(steep, -steep), poses[^1]);
     }
 
     [Fact]
@@ -64,20 +66,18 @@ public class CaptureLayoutTests
     public void EitherZeroCountCapturesOnePositionAtEveryGridTarget(int azimuths, int levels)
     {
         var settings = new CaptureSettings { TiltDirections = azimuths, TiltLevels = levels };
-        Assert.Equal(new RequestedPose(0), Assert.Single(settings.CreatePoses()));
+        Assert.Equal(default, Assert.Single(settings.CreatePoses()));
         var grid = settings.CreateGrid(Geometry);
         Assert.Equal(9, grid.PreTransformRowCoordinates.Length * grid.PreTransformColumnCoordinates.Length);
     }
 
-    [Theory]
-    [InlineData(0, 40, 0)]
-    [InlineData(90, 0, 40)]
-    [InlineData(180, -40, 0)]
-    [InlineData(270, 0, -40)]
-    public void TiltTargetsCoverReportedCoordinateDirections(double direction, double x, double y)
+    [Fact]
+    public void TiltTargetsCoverReportedCoordinateDirections()
     {
-        var tilt = new RequestedPose(40, direction).Tilt;
-        Assert.Equal(x, tilt.X, 8);
-        Assert.Equal(y, tilt.Y, 8);
+        var poses = new CaptureSettings { TiltDirections = 4, TiltLevels = 1 }.CreatePoses();
+        Point2[] expected = [default, new(40, 0), new(0, 40), new(-40, 0), new(0, -40)];
+        Assert.Equal(expected.Length, poses.Length);
+        for (int i = 0; i < expected.Length; i++)
+            Near(expected[i], poses[i]);
     }
 }
