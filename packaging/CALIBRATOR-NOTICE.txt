@@ -1,18 +1,13 @@
-# Dependency notices for the Calibrator
+Dependency notices for the Calibrator
 
 Calibration Suite's own code is MIT licensed; see the root LICENSE.
-Third-party components retain their own licenses.
+Third-party components retain their own licenses. THIRD-PARTY-NOTICES.txt in
+the release archive lists each one with its version, license and source.
 
-Calibration Suite uses OpenTabletDriver 0.6.8.1 (LGPL-3.0-or-later).
-The accompanying OpenTabletDriver.LICENSE contains the upstream license.
-Corresponding source: https://github.com/OpenTabletDriver/OpenTabletDriver/tree/f3927ac11146cb7dd5c3b43277d5d1e33e36f6d6
-Our build definitions and source pin are in dependencies/otd in this repository.
-NetTopologySuite 2.6.0 licensing is in NetTopologySuite.LICENSE.md.
-
-The release archive includes THIRD-PARTY-NOTICES.txt, upstream LGPL and GPL
-texts, and pinned HidSharpCore and WaylandNET licenses/notices.
-The accompanying CalibrationSuite.Source.zip contains the actual build inputs
-and the exact OpenTabletDriver source archive used for these assemblies.
+Calibration Suite uses OpenTabletDriver (LGPL-3.0-or-later). The upstream
+license is in OpenTabletDriver.LICENSE and GPL-3.0.txt. The accompanying
+CalibrationSuite.Source.zip contains the exact OpenTabletDriver source used for
+these assemblies, and our build inputs.
 OTD is distributed as separate DLLs; compatible replacements can be rebuilt
 using those inputs. Calibration Suite places no reverse-engineering restriction
 on debugging modifications to its LGPL components.

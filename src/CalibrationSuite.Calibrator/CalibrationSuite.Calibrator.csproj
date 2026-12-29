@@ -12,6 +12,5 @@
     <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../packaging/NetTopologySuite.LICENSE.md" Link="notices/NetTopologySuite.LICENSE.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../packaging/CALIBRATOR-NOTICE.txt" Link="notices/NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../docs/DEPENDENCIES.md" Link="notices/DEPENDENCIES.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

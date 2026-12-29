@@ -4,9 +4,8 @@ Calibration Suite's own code is MIT licensed; see LICENSE.
 Source: https://github.com/ThiagoRangel7/OTD.CalibrationSuite
 
 Includes CalibrationSuite.Filter.dll and CalibrationSuite.Core.dll built from
-this repository, plus NetTopologySuite 2.6.0 (BSD-3-Clause).
+this repository, plus NetTopologySuite (BSD-3-Clause).
 NetTopologySuite's complete upstream licensing notice is included alongside.
-Source: https://github.com/NetTopologySuite/NetTopologySuite/tree/v2.6.0
+Source: https://github.com/NetTopologySuite/NetTopologySuite
 
-Requires OpenTabletDriver 0.6.8.1 and its .NET 10 runtime. Host-owned OTD assemblies
-are not redistributed or replaced. No Calibrator/RPC dependencies are included.
+OpenTabletDriver supplies its own assemblies. They are not included or replaced.

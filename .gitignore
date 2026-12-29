@@ -17,9 +17,6 @@ coverage/
 *.coverage
 *.coveragexml
 
-# NuGet packages restored by legacy projects
-packages/
-
 # Local logs and temporary files
 *.log
 *.tmp
