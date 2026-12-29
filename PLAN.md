@@ -19,7 +19,7 @@ Check integration against the pinned OTD source and use sample plugins as exampl
 | 5. Visual guidance and usability | Implemented; device usability review pending | [UI notes](docs/MILESTONE5.md) |
 | 6. Requirement audit and delivery | Packaging/lifecycle checks implemented; final workflow and publication pending | [Release checklist](docs/RELEASE.md) |
 
-The current app supports absolute pen reports with or without tilt through OTD interfaces. Guidance plots reported coordinates around each target's measured reference. There is no tablet-model catalog or physical-angle gate. Position-only sessions ask the user to hold upright without claiming to verify posture.
+The current app supports absolute pen reports with or without tilt through OTD interfaces. Tilt targets are fixed reported values centered on `(0, 0)`. There is no tablet-model catalog or physical-angle gate. Position-only sessions ask for the user's normal grip.
 
 ## Simplification — 2026-10-12
 

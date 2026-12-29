@@ -87,7 +87,7 @@ public class CaptureOwnershipTests
     }
 
     [Fact]
-    public void ExtremeTiltCountsAreRejectedWhileUprightOnlyIgnoresUnusedDirections()
+    public void ExtremeTiltCountsAreRejectedWhilePositionOnlyIgnoresUnusedDirections()
     {
         var settings = Settings with
         {

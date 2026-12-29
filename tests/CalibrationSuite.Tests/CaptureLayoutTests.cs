@@ -61,7 +61,7 @@ public class CaptureLayoutTests
     [InlineData(1, 0)]
     [InlineData(60, 0)]
     [InlineData(0, 100)]
-    public void EitherZeroCountProducesOnlyUprightAtEveryGridTarget(int azimuths, int levels)
+    public void EitherZeroCountCapturesOnePositionAtEveryGridTarget(int azimuths, int levels)
     {
         var settings = new CaptureSettings { TiltDirections = azimuths, TiltLevels = levels };
         Assert.Equal(new RequestedPose(0), Assert.Single(settings.CreatePoses()));
@@ -76,8 +76,8 @@ public class CaptureLayoutTests
     [InlineData(270, 0, -40)]
     public void TiltTargetsCoverReportedCoordinateDirections(double direction, double x, double y)
     {
-        var offset = new RequestedPose(40, direction).Offset;
-        Assert.Equal(x, offset.X, 8);
-        Assert.Equal(y, offset.Y, 8);
+        var tilt = new RequestedPose(40, direction).Tilt;
+        Assert.Equal(x, tilt.X, 8);
+        Assert.Equal(y, tilt.Y, 8);
     }
 }

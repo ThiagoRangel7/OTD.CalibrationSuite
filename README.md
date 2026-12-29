@@ -19,15 +19,15 @@ In Visual Studio 2026, install **.NET desktop development**, open `CalibrationSu
 
 1. Start OTD with only the display tablet being calibrated connected. Its full digitizer must cover the full screen, with X right and Y down. Rotated or cropped mappings and non-display tablets are outside scope.
 2. Move the app window to the tablet screen. Close OTD's tablet debugger, disable other filters to reduce cursor distractions, and choose **Calibrate**. Aim with the physical nib.
-3. At each crosshair, hold a comfortable first pose to set the reported-tilt reference. For later poses, place the cyan arrow tip inside the target circle. Press **Space** and hold still through the burst.
+3. At each crosshair, tilt the pen until the cyan arrow tip is inside the target circle. Press **Space** and hold still through the burst.
 4. Review the measurements. Use **Recapture Pose** or **Recapture Node** if needed, then **Accept Calibration**.
 5. Install the filter as described below. **Copy Calibration**, paste into the intended OTD profile's **Calibration data** field, and **Save**. Restore other filters afterward.
 
 The default grid has 3 × 3 targets and up to 17 poses per target: 153 captures. Starting limits are 8 reported units of tilt tolerance, a 200 ms burst with at least 20 reports, 0.5 mm position stability, and 3 reported units of tilt stability.
 
-Tilt guidance uses the device's reported coordinates, not physical pen angles. The first reference can be nonzero. Reduce **Tilt range** if targets are hard to reach.
+Tilt targets are fixed values in the tablet's reported coordinates, starting at `(0, 0)`, and are the same at every crosshair. Follow the arrow even if the pen does not look or feel upright at zero: correction uses the same reported values, so a constant offset does not matter. Reduce **Tilt range** if targets are hard to reach.
 
-If the first eligible pen report has no tilt, the session switches to **upright positions only**: one capture per target. Hold the pen upright; the app cannot verify posture or correct orientation-dependent error without tilt. Set **Tilt directions** or **Tilt levels** to 0 to choose this mode yourself if reported tilt is unusable.
+If the first eligible pen report has no tilt, the session switches to **positions only**: one capture per target. Hold the pen in your normal grip; without tilt, the app applies one correction per position whatever the pen angle. Set **Tilt directions** or **Tilt levels** to 0 to choose this mode yourself if reported tilt is unusable.
 
 | Key | Action |
 | --- | --- |

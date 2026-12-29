@@ -43,6 +43,7 @@ internal static class Ui
         Padding = new(14),
         Child = content
     };
-    public static string Pair(Point2? value) => value is { } p ? $"({p.X:F1}; {p.Y:F1})" : "—";
+    // Adding zero after rounding keeps tiny negative values from showing as -0.0.
+    public static string Pair(Point2? value) => value is { } p ? $"({Math.Round(p.X, 1) + 0:F1}; {Math.Round(p.Y, 1) + 0:F1})" : "—";
     public static void Primary(Button button) => button.SetResourceReference(FrameworkElement.StyleProperty, "PrimaryButton");
 }

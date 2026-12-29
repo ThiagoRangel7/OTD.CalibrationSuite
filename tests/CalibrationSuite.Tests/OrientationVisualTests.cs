@@ -124,17 +124,15 @@ public class OrientationVisualTests
     {
         var state = new CaptureProgress(1, 1, 20, default, new(40, 0), 0, false, "")
         {
-            UsesTilt = true,
-            ReferenceTilt = new(100, 200),
-            RequestedTilt = new(140, 200)
+            RequestedTilt = new(40, 0)
         };
         Assert.Equal(CaptureCue.Ready, CaptureFeedback.Resolve(state, Reading(0) with
         {
-            Tilt = new(143, 204)
+            Tilt = new(43, 4)
         }, 5, 0).Cue);
         Assert.Equal(CaptureCue.Adjusting, CaptureFeedback.Resolve(state, Reading(0) with
         {
-            Tilt = new(144, 204)
+            Tilt = new(44, 4)
         }, 5, 0).Cue);
         Assert.Equal(CaptureCue.Waiting, CaptureFeedback.Resolve(state, null, 5, 0).Cue);
     }

@@ -132,14 +132,13 @@ public sealed class CaptureView : Grid
         count.Text = $"{state.Captured} / {state.Total} measurements";
         overall.Maximum = state.Total;
         overall.Value = state.Captured;
-        requested.Text = !state.UsesTilt ? "Upright positions only" : state.RequestedTilt is { } targetTilt
-            ? $"Tilt target: {Ui.Pair(targetTilt)}" : "Reference: hold a comfortable pose";
+        requested.Text = state.RequestedTilt is { } targetTilt ? $"Tilt target: {Ui.Pair(targetTilt)}" : "Positions only · normal grip";
         current.Text = state.ReportsTilt == false ? "OTD reports no tilt · tilt blocked"
             : state.UsesTilt ? "Reported tilt · X → / Y ↑" : "Tilt capture disabled";
         static Point2? Finite(Point2? p) => p is { IsFinite: true } ? p : null;
         var position = Finite(latest?.Position);
         raw.Text = $"Target     {Ui.Pair(state.Target)} raw\nPosition  {Ui.Pair(position)} raw\nTilt          {Ui.Pair(Finite(latest?.Tilt))} reported\nError       {Ui.Pair(position - state.Target)} raw\nBurst       {state.BurstSamples} reports · {state.BurstDurationMs:F0} ms";
-        guide.Update(state.RequestedTilt - state.ReferenceTilt, state.UsesTilt ? tilt - state.ReferenceTilt : null,
+        guide.Update(state.RequestedTilt, state.UsesTilt ? tilt : null,
             settings.TiltTolerance, settings.TiltRange + settings.TiltTolerance,
             cue.GuideCue, state.BurstProgress, cue.ReadyToRetry);
         Place();

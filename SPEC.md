@@ -45,7 +45,7 @@ WPF viewport dimensions are in DIPs; monitor origins affect window placement onl
 
 Require at least two rows/columns, nonnegative integer direction/level counts, positive finite limits, and a total timeout longer than the burst. If both tilt counts are positive, require at least three directions and level spacing greater than twice the tilt tolerance. Reject more than 10,000 captures before allocating.
 
-For `R` rows, `C` columns, `A` directions, and `N` levels, visit targets row-major. At each target, capture one reference, then levels `1..N` in each direction `0..A-1`. The total is `R*C*(1+A*N)` when tilt is enabled, otherwise `R*C`. Direction `k` is `360*k/A` degrees in the reported-coordinate plane; level `j` has offset magnitude `j*TiltRange/N`.
+For `R` rows, `C` columns, `A` directions, and `N` levels, visit targets row-major. At each target, capture zero tilt, then levels `1..N` in each direction `0..A-1`. The total is `R*C*(1+A*N)` when tilt is enabled, otherwise `R*C`. Direction `k` is `360*k/A` degrees in the reported-coordinate plane; level `j` has offset magnitude `j*TiltRange/N`.
 
 Resolve the grid from positive finite digitizer maxima/dimensions. For inset `m`, require `0 < m < min(WidthMm, HeightMm)/2`:
 
@@ -60,20 +60,20 @@ Persist resolved grid coordinates and reject invalid input without silently chan
 
 ## Reported tilt
 
-Use unchanged `ITiltReport.Tilt` values. The first stable measurement at each target sets its reference; later requested tilts are that reference plus the generated offset. Reference and coverage need not include raw `(0, 0)`.
+Use unchanged `ITiltReport.Tilt` values. Requested tilts are absolute reported values centered on `(0, 0)`, identical at every target; measurements never move them. Reported zero need not be physically upright. Capture and correction use the same reported values, so a repeatable device offset needs no detection, adjustment, or user judgment.
 
 OTD metadata has no reliable tilt-capability flag. If the first eligible pen report lacks tilt, switch the draft to position-only and block tilt poses for that session, even if later reports include tilt. Zero tilt is not evidence of missing support. Users can choose position-only by setting either tilt count to zero.
 
-In position-only mode, ask the user to hold upright; posture cannot be verified without tilt. Retain actual tilt when reported, otherwise use an unused zero placeholder. A tilt session that later loses paired tilt rejects that attempt; never reuse earlier tilt or change modes silently.
+In position-only mode, ask the user to hold their normal grip: one constant error per target is most useful at the angle used for drawing. Retain actual tilt when reported, otherwise use an unused zero placeholder. A tilt session that later loses paired tilt rejects that attempt; never reuse earlier tilt or change modes silently.
 
-Guidance is a linear reported-coordinate plot at the nib: X right, Y up. A thin arrow shows live tilt relative to the reference; a circular outline shows the requested offset and tolerance. It makes no claim about physical pen angle, perpendicularity, or eraser direction. No model-specific adapter is needed.
+Guidance is a linear reported-coordinate plot at the nib: X right, Y up. A thin arrow shows live reported tilt; a circular outline shows the requested tilt and tolerance. It makes no claim about physical pen angle, perpendicularity, or eraser direction. No model-specific adapter is needed.
 
 ## Capture and review
 
 Space starts one burst; suppress autorepeat and overlapping attempts. Capture rules:
 
 1. Require finite absolute pen position and, in tilt mode, paired finite tilt. Ignore auxiliary reports; reject eraser, out-of-range, and reported proximity loss. Pressure does not trigger or gate capture.
-2. For tilted poses, every report must lie within the requested reported-coordinate tolerance circle. Reference and position-only captures have no pose gate.
+2. In tilt mode, every report must lie within the requested reported-coordinate tolerance circle, including at zero tilt. Position-only captures have no pose gate.
 3. Collect until both duration and report minima pass. Burst duration starts at the first eligible report; initial gap and total timeout start at Space. Exclude events received before Space. A failed gate, gap, timeout, or stability check discards only this attempt.
 4. Compute component-wise position and tilt medians, averaging the two middle values for even counts. Compute each report's Euclidean deviation from those medians. Convert position displacement on each axis to millimeters; leave tilt in reported units. Stability uses sorted one-based rank `ceil(0.95*count)`, without trimming outliers.
 5. Store median position and actual median tilt. Never substitute requested coordinates. Reject duplicate measured tilts; validate each completed node's mesh before committing its final sample. Failed replacements preserve earlier data.
@@ -179,7 +179,7 @@ Identity is `{ "mode": "identity" }`; an empty filter property also gives identi
 
 ## Verification
 
-Use independent expectations for vertex reproduction, triangle/grid continuity, hull projection, spatial residuals, reported-coordinate gates, nonzero references, invalid-data fallback, and snapshot ownership. Integration checks cover real OTD package loading/settings serialization, report preservation/order, bounded acquisition/cleanup, capture/retry/recapture, WPF layouts/input, and copied-data correction.
+Use independent expectations for vertex reproduction, triangle/grid continuity, hull projection, spatial residuals, reported-coordinate gates, fixed tilt targets, invalid-data fallback, and snapshot ownership. Integration checks cover real OTD package loading/settings serialization, report preservation/order, bounded acquisition/cleanup, capture/retry/recapture, WPF layouts/input, and copied-data correction.
 
 [Release checks](docs/RELEASE.md) cover the remaining device workflow. Synthetic checks cannot establish accuracy, physical angle scale, or broad hardware compatibility. Guided accuracy-testing sessions and held-out before/after reports are deferred; do not add placeholder UI for them.
 

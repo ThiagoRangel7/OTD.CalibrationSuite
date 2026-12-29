@@ -27,15 +27,8 @@ public sealed record CaptureProgress(int Index, int Captured, int Total, Point2 
     {
         get; init;
     }
-    public bool UsesTilt
-    {
-        get; init;
-    }
+    public bool UsesTilt => RequestedTilt != null;
     public bool? ReportsTilt
-    {
-        get; init;
-    }
-    public Point2? ReferenceTilt
     {
         get; init;
     }
@@ -141,9 +134,7 @@ public sealed class CaptureController(CaptureDraft draft)
                 BurstDurationMs = burst.DurationMs,
                 AcceptedAtMs = accepted?.Time,
                 AcceptedIndex = accepted?.Index,
-                UsesTilt = draft.UsesTilt,
                 ReportsTilt = reportsTilt,
-                ReferenceTilt = draft.ReferenceTilt,
                 RequestedTilt = draft.RequestedTilt
             };
         }

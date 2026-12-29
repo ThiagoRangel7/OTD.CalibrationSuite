@@ -32,7 +32,7 @@ NetTopologySuite receives sorted measured tilts with zero snapping tolerance. Pr
 
 The library chooses triangulation; a second in-circle audit is unnecessary. No jitter or sample merging is used. See the pinned [builder](https://github.com/NetTopologySuite/NetTopologySuite/blob/v2.6.0/src/NetTopologySuite/Triangulate/DelaunayTriangulationBuilder.cs) and [license](https://github.com/NetTopologySuite/NetTopologySuite/blob/v2.6.0/License.md). Synthetic degeneracy tests do not promise usable arithmetic for arbitrary extreme inputs.
 
-Windows monitor APIs place the full-screen window. Raw target fractions map into WPF DIPs independently of OTD cursor mapping. Guidance plots reported tilt around each measured reference using native WPF vector drawing and cached target geometry. It introduces no rendering dependency or physical-angle conversion.
+Windows monitor APIs place the full-screen window. Raw target fractions map into WPF DIPs independently of OTD cursor mapping. Guidance plots reported tilt using native WPF vector drawing and cached target geometry. It introduces no rendering dependency or physical-angle conversion.
 
 ## Acquisition limits
 

@@ -30,11 +30,13 @@ public class OrientationPipelineTests
     }
 
     [Fact]
-    public void ReportedGateIsIndependentOfTheReferenceOffsetAndPhysicalZero()
+    public void ReportedGateUsesPlainCoordinateDistance()
     {
-        var offset = new Point2(120, -75);
-        Assert.True(OrientationGuidance.WithinTolerance(offset + new Point2(3, 4), offset, 5));
-        Assert.False(OrientationGuidance.WithinTolerance(offset + new Point2(4, 4), offset, 5));
+        foreach (var target in new Point2[] { default, new(-40, 20) })
+        {
+            Assert.True(OrientationGuidance.WithinTolerance(target + new Point2(3, 4), target, 5));
+            Assert.False(OrientationGuidance.WithinTolerance(target + new Point2(4, 4), target, 5));
+        }
         Assert.Equal(new Point2(0.3, -0.4), OrientationScene.ArrowTip(new(3, 4), 10));
     }
 }

@@ -21,8 +21,8 @@ public sealed record CaptureFeedback(CaptureCue Cue, string Symbol, string Headi
     public static CaptureFeedback Resolve(CaptureProgress state, ReportReading? reading, double tolerance, double now)
     {
         bool available = reading is { Kind: ReadingKind.Paired, Position: not null };
-        bool ready = available && (!state.UsesTilt || reading!.Tilt is { } tilt
-            && (state.RequestedTilt is not { } target || OrientationGuidance.WithinTolerance(tilt, target, tolerance)));
+        bool ready = available && (state.RequestedTilt is not { } target
+            || reading!.Tilt is { } tilt && OrientationGuidance.WithinTolerance(tilt, target, tolerance));
         CaptureFeedback Feedback(CaptureCue cue, string symbol, string heading, string hint) =>
             new(cue, symbol, heading, hint)
             {
@@ -30,18 +30,15 @@ public sealed record CaptureFeedback(CaptureCue Cue, string Symbol, string Headi
             };
 
         if (state.Active)
-            return Feedback(CaptureCue.Capturing, "◷", "Capturing",
-            state.UsesTilt ? "Hold the nib and pen still" : "Hold upright · keep the nib still");
+            return Feedback(CaptureCue.Capturing, "◷", "Capturing", "Hold the nib and pen still");
         if (state.BurstStatus == CaptureBurstStatus.Retry)
             return Feedback(CaptureCue.Retry, "↻", ready ? "Ready to retry" : "Try again", ShortReason(state.Message));
         if (state.AcceptedAtMs is { } accepted && now >= accepted && now - accepted < 850)
             return Feedback(CaptureCue.Accepted, "✓", "Captured", "Next pose · Space when ready");
         if (!available)
             return Feedback(CaptureCue.Waiting, "…", "Waiting for pen", reading == null ? "Return the nib · progress is kept" : ShortReason(reading.Status));
-        if (ready && state.UsesTilt && state.RequestedTilt == null)
-            return Feedback(CaptureCue.Ready, "◎", "Set tilt reference", "Hold a comfortable pose · Space to capture");
         if (ready && !state.UsesTilt)
-            return Feedback(CaptureCue.Ready, "◎", "Upright position", "Hold upright on crosshair · Space to capture");
+            return Feedback(CaptureCue.Ready, "◎", "Position only", "Use your normal grip · Space to capture");
         return ready ? Feedback(CaptureCue.Ready, "◎", "Pose ready", "Nib on crosshair · Space to capture")
             : Feedback(CaptureCue.Adjusting, "↗", "Adjust the pen", reading!.Tilt == null ? "Tilt missing · return the pen" : "Arrow tip inside the amber circle");
     }

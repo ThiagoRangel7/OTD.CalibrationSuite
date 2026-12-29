@@ -11,9 +11,7 @@ public sealed class CaptureDraft
     public SourceGeometry Geometry { get; }
     public IReadOnlyList<RequestedPose> Poses { get; private set; }
     public bool UsesTilt => Poses.Count > 1;
-    public Point2? ReferenceTilt => samples[CurrentIndex / Poses.Count * Poses.Count]?.Tilt;
-    public Point2? RequestedTilt => UsesTilt && CurrentIndex % Poses.Count != 0 && ReferenceTilt is { } reference
-        ? reference + CurrentPose.Offset : null;
+    public Point2? RequestedTilt => UsesTilt ? CurrentPose.Tilt : null;
     public int Total => samples.Length;
     public int CapturedCount => samples.Count(sample => sample != null);
     public bool Complete => cursor == endIndex;

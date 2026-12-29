@@ -6,18 +6,16 @@ namespace CalibrationSuite.Tests;
 
 public class CaptureGuidanceTests
 {
-    private static ReportReading Reading(float x) => new(0, new(10, 20), new(x, -10), 0, "Pen");
+    private static ReportReading Reading(float x) => new(0, new(10, 20), new(x, 0), 0, "Pen");
     private static CaptureProgress State => new(1, 1, 20, default, new(20, 0), 0, false, "Captured.")
     {
-        UsesTilt = true,
-        ReferenceTilt = new(5, -10),
-        RequestedTilt = new(25, -10),
+        RequestedTilt = new(20, 0),
         AcceptedAtMs = 1000,
         AcceptedIndex = 0
     };
 
     [Theory]
-    [InlineData(25, true, CaptureCue.Ready)]
+    [InlineData(20, true, CaptureCue.Ready)]
     [InlineData(5, false, CaptureCue.Adjusting)]
     public void AcceptedFeedbackUsesTheNextRawTargetForReadiness(float x, bool ready, CaptureCue guideCue)
     {
@@ -28,7 +26,7 @@ public class CaptureGuidanceTests
     }
 
     [Theory]
-    [InlineData(25, true, "Ready to retry")]
+    [InlineData(20, true, "Ready to retry")]
     [InlineData(5, false, "Try again")]
     public void RetryRetainsItsReasonAfterReturningToTheGate(float x, bool ready, string heading)
     {
@@ -44,26 +42,27 @@ public class CaptureGuidanceTests
     }
 
     [Fact]
-    public void ReferenceAndPositionOnlyReadinessNeedAPenButNoZeroTilt()
+    public void ZeroTiltIsAGatedTargetWhilePositionOnlyNeedsJustAPen()
     {
-        var reference = State with
+        var zero = State with
         {
-            RequestedTilt = null,
+            RequestedTilt = default(Point2),
             AcceptedAtMs = null
         };
-        Assert.Equal("Set tilt reference", CaptureFeedback.Resolve(reference, Reading(75), 8, 0).Heading);
-        Assert.Equal(CaptureCue.Waiting, CaptureFeedback.Resolve(reference, null, 8, 0).Cue);
-        var positionOnly = reference with
+        Assert.Equal(CaptureCue.Ready, CaptureFeedback.Resolve(zero, Reading(8), 8, 0).Cue);
+        Assert.Equal(CaptureCue.Adjusting, CaptureFeedback.Resolve(zero, Reading(9), 8, 0).Cue);
+        Assert.Equal(CaptureCue.Waiting, CaptureFeedback.Resolve(zero, null, 8, 0).Cue);
+        var positionOnly = zero with
         {
-            UsesTilt = false
+            RequestedTilt = null
         };
         var feedback = CaptureFeedback.Resolve(positionOnly, Reading(0) with
         {
             Tilt = null
         }, 8, 0);
         Assert.True(feedback.PoseReady);
-        Assert.Contains("upright", feedback.Hint);
-        Assert.False(CaptureFeedback.Resolve(State, Reading(25) with
+        Assert.Equal("Position only", feedback.Heading);
+        Assert.False(CaptureFeedback.Resolve(State, Reading(20) with
         {
             Tilt = null
         }, 8, 2000).PoseReady);

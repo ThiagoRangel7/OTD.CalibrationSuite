@@ -44,7 +44,7 @@ public sealed record SourceGeometry(double MaxX, double MaxY, double WidthMm, do
 // Descriptive capture metadata; correction uses only measured Position/Tilt.
 public readonly record struct RequestedPose(double Magnitude, double? DirectionDeg = null)
 {
-    [JsonIgnore] public Point2 Offset => OrientationScene.PointAt(Magnitude, DirectionDeg ?? 0);
+    [JsonIgnore] public Point2 Tilt => OrientationScene.PointAt(Magnitude, DirectionDeg ?? 0);
 }
 public sealed record CalibrationSample(Point2 Position, Point2 Tilt, RequestedPose? RequestedPose = null);
 public sealed record CalibrationNode(CalibrationSample[] Samples);

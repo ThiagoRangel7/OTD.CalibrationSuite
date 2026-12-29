@@ -121,7 +121,9 @@ public sealed class ReviewWindow : Window
         {
             var sample = data.Sample(i);
             var target = data.Target(i);
-            return new ReviewRow(i, $"{i / data.Poses.Count + 1} / {i % data.Poses.Count + 1}", CaptureWindow.Pose(data.Poses[i % data.Poses.Count]),
+            int poseIndex = i % data.Poses.Count;
+            return new ReviewRow(i, $"{i / data.Poses.Count + 1} / {poseIndex + 1}",
+                data.UsesTilt ? $"Reported tilt {Ui.Pair(data.Poses[poseIndex].Tilt)}" : "Position only",
                 Ui.Pair(target), sample == null ? "Not captured" : Ui.Pair(sample.Position), Ui.Pair(sample?.Tilt), Ui.Pair(sample?.Position - target));
         }).ToArray();
         table.SelectedIndex = 0;

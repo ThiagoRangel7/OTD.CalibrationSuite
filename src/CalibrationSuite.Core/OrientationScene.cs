@@ -3,7 +3,7 @@ namespace CalibrationSuite.Core;
 // A plot of reported tilt, not a physical pen-angle projection. X right, Y up.
 public static class OrientationScene
 {
-    public static Point2 ArrowTip(Point2 offset, double scale) => new(offset.X / scale, -offset.Y / scale);
+    public static Point2 ArrowTip(Point2 tilt, double scale) => new(tilt.X / scale, -tilt.Y / scale);
 
     public static Point2 PointAt(double radius, double azimuthDeg)
     {

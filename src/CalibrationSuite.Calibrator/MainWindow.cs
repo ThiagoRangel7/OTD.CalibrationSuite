@@ -133,7 +133,7 @@ public sealed class MainWindow : Window
                         readyTablet = tablet;
                         tabletName.Text = "● Ready · " + tablet.Properties.Name;
                         tabletName.Foreground = Ui.Ink;
-                        tabletDetail.Text = "Display tablet · full-area mapping. No reported tilt: upright positions only.";
+                        tabletDetail.Text = "Display tablet · full-area mapping. No reported tilt: positions only.";
                     }
                 }
                 catch (Exception ex)

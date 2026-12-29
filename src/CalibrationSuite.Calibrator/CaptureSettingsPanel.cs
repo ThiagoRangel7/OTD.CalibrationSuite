@@ -22,10 +22,10 @@ public sealed class CaptureSettingsPanel : Grid
         AddField(grid, nameof(defaults.RowCount), "Rows", defaults.RowCount);
         AddField(grid, nameof(defaults.ColumnCount), "Columns", defaults.ColumnCount);
         AddField(grid, nameof(defaults.GridInsetMm), "Grid inset", defaults.GridInsetMm, "mm");
-        var poses = Group("Reported tilt", "No tilt report blocks tilt capture. Hold upright for positions only; set directions or levels to 0 to choose this yourself.");
+        var poses = Group("Reported tilt", "Targets are fixed reported values around (0, 0). Without tilt reports, only positions are captured; set directions or levels to 0 to choose this yourself.");
         AddField(poses, nameof(defaults.TiltDirections), "Tilt directions", defaults.TiltDirections);
         AddField(poses, nameof(defaults.TiltLevels), "Tilt levels", defaults.TiltLevels);
-        AddField(poses, nameof(defaults.TiltRange), "Tilt range", defaults.TiltRange, "units", "Reported-coordinate distance from each target's first stable reference. Reduce if targets are hard to reach.");
+        AddField(poses, nameof(defaults.TiltRange), "Tilt range", defaults.TiltRange, "units", "Reported-coordinate distance from (0, 0) to the farthest tilt targets. Reduce if targets are hard to reach.");
         var sampling = Group("Sampling");
         AddField(sampling, nameof(defaults.CaptureWindowMs), "Burst duration", defaults.CaptureWindowMs, "ms", "Minimum time to hold a valid pose during capture.");
         AddField(sampling, nameof(defaults.MinSamplesPerCapture), "Minimum reports", defaults.MinSamplesPerCapture);

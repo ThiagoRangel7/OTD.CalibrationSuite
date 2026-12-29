@@ -134,7 +134,7 @@ public class CaptureTests
     }
 
     [Fact]
-    public void ReferenceCaptureAcceptsAnyStableTiltAndTargetGatesUseRawDistance()
+    public void PositionOnlyCaptureAcceptsAnyStableTiltAndTargetGatesUseRawDistance()
     {
         var burst = Burst();
         burst.Start(null, 0);
@@ -215,7 +215,7 @@ public class CaptureTests
             TiltTolerance = 10
         });
         burst.Start(null, 0);
-        // The reference burst has no pose gate; stability still uses every raw report.
+        // A position-only burst has no pose gate; stability still uses every raw report.
         burst.Add(0, default, new(-2, -2));
         Assert.Null(burst.Add(10, default, new(2, 2)));
         Assert.Contains("Movement", burst.Message);
@@ -441,6 +441,36 @@ public class CaptureTests
     }
 
     [Fact]
+    public void TiltTargetsAreTheSameReportedValuesAtEveryCrosshairWhateverWasMeasured()
+    {
+        var draft = new CaptureDraft(Settings with
+        {
+            TiltDirections = 4,
+            TiltLevels = 1
+        }, Geometry);
+        var controller = new CaptureController(draft);
+
+        // A leaning first pose is refused instead of moving the later targets.
+        controller.Start(0);
+        controller.Read(Reading(0, tilt: new(30, -20)));
+        Assert.Equal(CaptureBurstStatus.Retry, controller.Snapshot(0).BurstStatus);
+        Assert.Equal(0, draft.CapturedCount);
+
+        Point2[] expected = [default, new(40, 0), new(0, 40), new(-40, 0), new(0, -40)];
+        while (!draft.Complete)
+        {
+            var target = expected[draft.CurrentIndex % expected.Length];
+            Assert.Equal(target.X, draft.RequestedTilt!.Value.X, 8);
+            Assert.Equal(target.Y, draft.RequestedTilt!.Value.Y, 8);
+            // Measured tilt is stored as reported, within tolerance of the target.
+            var measured = target + new Point2(1, -2);
+            draft.Store(new(draft.CurrentTarget, measured));
+            Assert.Equal(measured, draft.Sample(draft.CapturedCount - 1)!.Tilt);
+        }
+        Assert.Equal(20, draft.CapturedCount);
+    }
+
+    [Fact]
     public void FullTiltCaptureProducesAcceptedJsonUsableByTheRuntimeEvaluator()
     {
         var workspace = new CalibrationWorkspace();
@@ -455,7 +485,7 @@ public class CaptureTests
         while (!draft.Complete)
         {
             // Reports carry single-precision values.
-            Point2 tilt = (Vector2)(draft.RequestedTilt ?? new(5, -10));
+            Point2 tilt = (Vector2)draft.RequestedTilt!.Value;
             Point2 position = (Vector2)(draft.CurrentTarget + new Point2(2, -3));
             Assert.True(controller.Start(time));
             controller.Read(Reading(time, tilt: tilt) with

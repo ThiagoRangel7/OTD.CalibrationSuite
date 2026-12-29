@@ -73,8 +73,6 @@ public sealed class CaptureWindow : Window
     }
 
     private static void Ignore(object? sender, InputEventArgs e) => e.Handled = true;
-    internal static string Pose(RequestedPose value) => value.Magnitude == 0 ? "Reference / position only"
-        : $"Reported tilt offset {Ui.Pair(value.Offset)}";
 
     private void Render()
     {

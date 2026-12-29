@@ -8,13 +8,14 @@ Connect one display tablet. Its full digitizer must map to its full display,
 with X right and Y down. Rotated/cropped mappings and non-display tablets are outside scope.
 Move the setup window onto the tablet screen and choose Calibrate.
 Aim with the physical nib; Space captures, Backspace revisits, R restarts, Esc returns.
-If tilt is reported, the first stable pose at each target sets a reference;
-later poses spread around that reported value. The arrow is a reported-tilt plot,
-not a physical-angle measurement. Reduce Tilt range if targets are hard to reach.
+If tilt is reported, tilt the pen until the arrow tip is inside the circle.
+Targets are fixed reported values starting at (0, 0), the same at every crosshair.
+Follow the arrow even if zero does not look or feel upright: correction uses the
+same reported values. Reduce Tilt range if targets are hard to reach.
 If OTD pen reports contain no tilt, tilt capture is blocked for the session.
-Capture upright positions only: hold the pen upright at each crosshair.
-The app cannot verify posture without tilt measurements. If reported tilt is
-unusable, set Tilt directions or Tilt levels to 0 to choose position-only mode.
+Capture positions only, holding the pen in your normal grip at each crosshair.
+If reported tilt is unusable, set Tilt directions or Tilt levels to 0 to choose
+position-only mode.
 Support uses OTD report interfaces and geometry, with no per-model settings.
 
 Review and accept the measurements, Copy Calibration, paste into the intended

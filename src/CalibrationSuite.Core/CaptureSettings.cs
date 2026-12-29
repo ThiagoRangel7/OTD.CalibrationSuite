@@ -74,7 +74,7 @@ public sealed record CaptureSettings
             Axis(ColumnCount, GridInsetMm / geometry.WidthMm * geometry.MaxX, geometry.MaxX));
     }
 
-    // One reference, then every level in each direction. A zero count leaves only the reference.
+    // Reported tilts: zero, then every level in each direction. A zero count captures positions only.
     public RequestedPose[] CreatePoses() => !HasTiltPoses ? [new(0)] :
     [
         new(0),

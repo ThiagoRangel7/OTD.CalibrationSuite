@@ -36,17 +36,16 @@ public class BroadSupportTests
         workspace.Begin(Settings, geometry);
         var draft = workspace.Session!;
         var capture = new CaptureController(draft);
-        Point2 reference = new(120, -75), error = new(2, -3);
-        capture.Read(Reading(0, draft.CurrentTarget, reportsTilt ? reference : null));
+        Point2 error = new(2, -3);
+        capture.Read(Reading(0, draft.CurrentTarget, reportsTilt ? new(5, -10) : null));
         Assert.Equal(reportsTilt ? 20 : 4, draft.Total);
         double time = 10;
         while (!draft.Complete)
         {
             var position = draft.CurrentTarget + error;
-            Point2? tilt = reportsTilt ? draft.RequestedTilt ?? reference : null;
             capture.Start(time);
-            capture.Read(Reading(time, position, tilt));
-            capture.Read(Reading(time + 10, position, tilt));
+            capture.Read(Reading(time, position, draft.RequestedTilt));
+            capture.Read(Reading(time + 10, position, draft.RequestedTilt));
             time += 20;
         }
         workspace.Finish();
@@ -58,7 +57,7 @@ public class BroadSupportTests
         var filter = new CalibrationFilter { Tablet = tablet, CalibrationJson = json };
         filter.Initialize();
         IDeviceReport report = reportsTilt
-            ? new TiltTabletReport { Raw = [1], Position = new(10000, 5000), Tilt = new(125, -70), Pressure = 321, PenButtons = [true] }
+            ? new TiltTabletReport { Raw = [1], Position = new(10000, 5000), Tilt = new(15, -10), Pressure = 321, PenButtons = [true] }
             : new TabletReport { Raw = [1], Position = new(10000, 5000), Pressure = 321, PenButtons = [true] };
         IDeviceReport? emitted = null;
         filter.Emit += r => emitted = r;
@@ -98,10 +97,9 @@ public class BroadSupportTests
         var draft = new CaptureDraft(Settings, geometry);
         var capture = new CaptureController(draft);
         capture.Start(0);
-        capture.Read(Reading(0, draft.CurrentTarget, new(5, -10)));
-        capture.Read(Reading(10, draft.CurrentTarget, new(5, -10)));
-        Assert.Equal(new Point2(5, -10), draft.ReferenceTilt);
-        Assert.Equal(new Point2(45, -10), draft.RequestedTilt);
+        capture.Read(Reading(0, draft.CurrentTarget, default(Point2)));
+        capture.Read(Reading(10, draft.CurrentTarget, default(Point2)));
+        Assert.Equal(1, draft.CapturedCount);
         capture.Start(20);
         capture.Read(Reading(20, draft.CurrentTarget, draft.RequestedTilt));
         capture.Read(Reading(25, draft.CurrentTarget, null));

@@ -95,12 +95,12 @@ internal static class Program
         foreach (var pose in new[] { new RequestedPose(0), new(40, 0), new(40, 90), new(40, 180), new(40, 270), new(40, 45), new(40, 135), new(40, 225), new(40, 315) })
         {
             var cell = new DockPanel { Margin = new(12) };
-            var title = new TextBlock { Text = pose.DirectionDeg is { } a ? $"Reported offset · {a:F0}° direction" : "Reference", Foreground = Brushes.White, FontSize = 15 };
+            var title = new TextBlock { Text = pose.DirectionDeg is { } a ? $"Reported tilt · {a:F0}° direction" : "Zero tilt", Foreground = Brushes.White, FontSize = 15 };
             DockPanel.SetDock(title, Dock.Top);
             cell.Children.Add(title);
             var guide = new OrientationGuide();
             guide.Place(new(168, 109), 94);
-            guide.Update(pose.Offset, pose.Offset, 3, 48, CaptureCue.Ready, 0);
+            guide.Update(pose.Tilt, pose.Tilt, 3, 48, CaptureCue.Ready, 0);
             cell.Children.Add(guide);
             gallery.Children.Add(cell);
         }
@@ -111,10 +111,8 @@ internal static class Program
             var view = new CaptureView(Settings, Geometry, "Synthetic first measurement");
             var state = State(CaptureCue.Ready) with
             {
-                UsesTilt = !positionOnly,
                 ReportsTilt = !positionOnly,
-                RequestedTilt = null,
-                ReferenceTilt = null,
+                RequestedTilt = positionOnly ? null : default(Point2),
                 Index = 0,
                 Captured = 0,
                 Total = positionOnly ? 9 : 153,
@@ -125,7 +123,7 @@ internal static class Program
             {
                 Tilt = positionOnly ? null : new Point2(5, -10)
             }, 1000);
-            Save(view, 640, 360, 2, positionOnly ? "capture-position-only" : "capture-reference");
+            Save(view, 640, 360, 2, positionOnly ? "capture-position-only" : "capture-zero-tilt");
             CheckCaptureBounds(view, state.Target);
             if (positionOnly && !Descendants(view).OfType<TextBlock>().Any(t => t.Text == "OTD reports no tilt · tilt blocked"))
                 throw new InvalidOperationException("Position-only capture must explain why tilt is blocked.");
@@ -181,8 +179,6 @@ internal static class Program
         cue == CaptureCue.Retry ? "Pose left the angle tolerance — hold the requested pose and retry." : "")
     {
         BurstStatus = cue == CaptureCue.Capturing ? CaptureBurstStatus.Capturing : cue == CaptureCue.Retry ? CaptureBurstStatus.Retry : CaptureBurstStatus.Idle,
-        UsesTilt = true,
-        ReferenceTilt = default(Point2),
         RequestedTilt = new(20, 0),
         BurstProgress = 0.6,
         BurstDurationMs = 150,
@@ -195,7 +191,7 @@ internal static class Program
         var workspace = new CalibrationWorkspace();
         workspace.Begin(new() { RowCount = 2, ColumnCount = 2, TiltDirections = 4, TiltLevels = 1 }, Geometry);
         while (!workspace.Session!.Complete)
-            workspace.Session.Store(new(workspace.Session.CurrentTarget, workspace.Session.CurrentPose.Offset));
+            workspace.Session.Store(new(workspace.Session.CurrentTarget, workspace.Session.CurrentPose.Tilt));
         workspace.Finish();
         workspace.Accept();
         var accepted = workspace.Working!;
@@ -484,7 +480,6 @@ internal static class Program
             {
                 Target = new(10000, 5000),
                 Pose = new(0),
-                UsesTilt = false,
                 RequestedTilt = null
             };
             view.Update(state, Reading(default), 1000);
