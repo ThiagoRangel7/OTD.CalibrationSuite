@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using CalibrationSuite.Core;
 
 namespace CalibrationSuite.Calibrator;
 
@@ -42,5 +43,6 @@ internal static class Ui
         Padding = new(14),
         Child = content
     };
+    public static string Pair(Point2? value) => value is { } p ? $"({p.X:F1}; {p.Y:F1})" : "—";
     public static void Primary(Button button) => button.SetResourceReference(FrameworkElement.StyleProperty, "PrimaryButton");
 }

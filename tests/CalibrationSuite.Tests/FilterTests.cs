@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Reflection;
 using CalibrationSuite.Core;
 using CalibrationSuite.Filter;
 using Newtonsoft.Json;
@@ -42,8 +43,7 @@ public class FilterTests
             while (root != null && !File.Exists(Path.Combine(root.FullName, "CalibrationSuite.slnx")))
                 root = root.Parent;
             Assert.NotNull(root);
-            var configuration = typeof(FilterTests).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyConfigurationAttribute), false)
-                .Cast<System.Reflection.AssemblyConfigurationAttribute>().Single().Configuration;
+            var configuration = typeof(FilterTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
             var package = Path.Combine(root.FullName, "artifacts/filter-package", configuration, "CalibrationSuite.zip");
             Assert.True(File.Exists(package), "Build the filter project to generate its package before running tests.");
             AppInfo.Current = new AppInfo { AppDataDirectory = directory };
@@ -51,7 +51,7 @@ public class FilterTests
             Assert.True(AppInfo.PluginManager.InstallPlugin(package));
             var context = Assert.Single(AppInfo.PluginManager.GetLoadedPlugins());
             Assert.Equal("CalibrationSuite", context.GetMetadata().Name);
-            Assert.Equal(new[] { "CalibrationSuite.Core.dll", "CalibrationSuite.Filter.dll", "NetTopologySuite.dll" },
+            Assert.Equal(["CalibrationSuite.Core.dll", "CalibrationSuite.Filter.dll", "NetTopologySuite.dll"],
                 context.Directory.GetFiles("*.dll").Select(f => f.Name).OrderBy(n => n));
             Assert.Equal(configuration == "Debug" ? 2 : 0, context.Directory.GetFiles("*.pdb").Length);
             var type = Assert.Single(AppInfo.PluginManager.PluginTypes, t => t.FullName == typeof(CalibrationFilter).FullName);
@@ -67,7 +67,7 @@ public class FilterTests
             filter.Consume(report);
             Assert.Equal(new Vector2(498, 497), ((IAbsolutePositionReport)report).Position);
             store[nameof(CalibrationFilter.CalibrationJson)].SetValue("");
-            var cleared = store.Construct<IPositionedPipelineElement<IDeviceReport>>(tablet);
+            var cleared = store.Construct<IPositionedPipelineElement<IDeviceReport>>(tablet)!;
             cleared.Consume(report);
             Assert.Equal(new Vector2(498, 497), ((IAbsolutePositionReport)report).Position);
         }
@@ -88,7 +88,7 @@ public class FilterTests
         bool[] buttons = [true, false];
         IDeviceReport a = new TiltTabletReport { Position = new(100, 200), Tilt = new(8, 9), Pressure = 321, Raw = raw, PenButtons = buttons };
         var b = new TestPenReport { Position = new(500, 500), Tilt = new(0, 0), NearProximity = true, HoverDistance = 3 };
-        var emitted = new List<IDeviceReport>();
+        var emitted = new List<IDeviceReport?>();
         filter.Emit += emitted.Add;
         filter.Consume(a);
         Assert.Single(emitted);
@@ -111,7 +111,7 @@ public class FilterTests
     public void IneligibleReportsPassUnchangedWithoutReusingTilt()
     {
         var filter = Filter();
-        IDeviceReport[] reports = [
+        IDeviceReport?[] reports = [
             new TiltTabletReport { Position = new(500, 500) },
             new TabletReport { Position = new(500, 500) },
             new OutOfRangeReport([4]),
@@ -119,10 +119,10 @@ public class FilterTests
             new TestPenReport { Position = new(500, 500), NearProximity = true, Eraser = true },
             new TiltTabletReport { Position = new(500, 500), Tilt = new(float.NaN, 0) },
             new TiltTabletReport { Position = new(float.PositiveInfinity, 0) },
-            new Auxiliary { Raw = [6] }, new TiltOnly { Tilt = new(12, 0) }
+            new Auxiliary { Raw = [6] }, new TiltOnly { Tilt = new(12, 0) }, null
         ];
         var before = reports.Skip(1).Select(JsonConvert.SerializeObject).ToArray();
-        var emitted = new List<IDeviceReport>();
+        var emitted = new List<IDeviceReport?>();
         filter.Emit += emitted.Add;
         foreach (var report in reports)
             filter.Consume(report);
@@ -134,9 +134,9 @@ public class FilterTests
 
     [Theory]
     [InlineData("")]
-    [InlineData("{\"mode\":\"identity\"}")]
+    [InlineData("""{"mode":"identity"}""")]
     [InlineData("broken")]
-    [InlineData("{\"mode\":\"unknown\"}")]
+    [InlineData("""{"mode":"unknown"}""")]
     public void IdentityAndInvalidDataPreservePosition(string json)
     {
         IDeviceReport report = new TiltTabletReport { Position = new(500, 500) };

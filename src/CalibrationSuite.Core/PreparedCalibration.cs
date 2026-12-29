@@ -62,12 +62,12 @@ public sealed class PreparedCalibration
 
     private static double[] ValidateAxis(double[] values, double maximum, string name)
     {
-        if (values == null || values.Length < 2)
+        if (values is not { Length: >= 2 })
             throw new CalibrationException($"Require at least two {name} coordinates.");
         for (int i = 0; i < values.Length; i++)
             if (!double.IsFinite(values[i]) || values[i] < 0 || values[i] > maximum || (i > 0 && values[i] <= values[i - 1]))
                 throw new CalibrationException($"Grid {name} coordinates must be finite, strictly increasing, and within digitizer bounds.");
-        return (double[])values.Clone();
+        return [.. values];
     }
 
     public Point2 Correct(Point2 position, Point2 tilt)

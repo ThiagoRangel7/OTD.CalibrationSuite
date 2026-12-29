@@ -24,8 +24,8 @@ public sealed class NodeMesh
 
     public static NodeMesh Prepare(CalibrationSample[] samples, Point2 target)
     {
-        if (!target.IsFinite || samples == null || (samples.Length != 1 && samples.Length < 4)
-            || samples.Any(s => s == null || !s.Tilt.IsFinite || !s.Position.IsFinite))
+        if (!target.IsFinite || samples is not { Length: 1 or >= 4 }
+            || samples.Any(s => s is not { Position.IsFinite: true, Tilt.IsFinite: true }))
             throw new CalibrationException("Require one position sample or at least four tilt samples, with finite positions, tilts, and target.");
         var sorted = samples.Length == 1 ? samples : samples.OrderBy(s => s.Tilt.X).ThenBy(s => s.Tilt.Y).ToArray();
         var errors = sorted.Select(s => s.Position - target).ToArray();
@@ -71,11 +71,11 @@ public sealed class NodeMesh
             retained[a] = retained[b] = retained[c] = true;
         }
         triangles.Sort(static (left, right) => (left.A, left.B, left.C).CompareTo((right.A, right.B, right.C)));
-        if (retained.Any(value => !value))
+        if (retained.Contains(false))
             throw new CalibrationException("Tilt mesh does not retain every distinct sample; recapture unusable or collinear coverage.");
-        var edges = triangles.SelectMany(t => new[] { (t.A, t.B), (t.B, t.C), (t.C, t.A) });
-        var boundary = edges.GroupBy(e => (Math.Min(e.Item1, e.Item2), Math.Max(e.Item1, e.Item2)))
-            .Where(g => g.Count() == 1).Select(g => g.First()).Order().Select(e => PrepareEdge(e, tilts)).ToArray();
+        // All triangles wind the same way, so neighbors cross a shared edge in opposite directions.
+        HashSet<(int A, int B)> edges = [.. triangles.SelectMany(t => new[] { (t.A, t.B), (t.B, t.C), (t.C, t.A) })];
+        var boundary = edges.Where(e => !edges.Contains((e.B, e.A))).Order().Select(e => PrepareEdge(e, tilts)).ToArray();
         return new NodeMesh(tilts, errors, triangles.ToArray(), boundary);
     }
 

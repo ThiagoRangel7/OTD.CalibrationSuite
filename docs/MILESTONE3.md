@@ -1,6 +1,6 @@
 # Milestone 3: OTD filter and package
 
-Implemented in September 2026. The user reported live identity-data checks passing on **2026-10-03**.
+Implemented in September 2026. The user reported live identity-data checks passing on **2026-10-03**, on OTD 0.6.7. They have not been repeated on 0.6.8.1.
 
 [CalibrationFilter](../src/CalibrationSuite.Filter/CalibrationFilter.cs) runs at PreTransform. OTD injects geometry/settings, then `OnDependencyLoad` prepares the shared evaluator. The standard **Calibration data** string is stored by OTD. Only the original report's position changes; concrete type, other fields, emission count, and order remain.
 

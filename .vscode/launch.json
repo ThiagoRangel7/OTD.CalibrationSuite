@@ -6,7 +6,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Build Debug",
-      "program": "${workspaceFolder}/src/CalibrationSuite.Calibrator/bin/Debug/net8.0-windows/CalibrationSuite.Calibrator.exe",
+      "program": "${workspaceFolder}/src/CalibrationSuite.Calibrator/bin/Debug/net10.0-windows/CalibrationSuite.Calibrator.exe",
       "cwd": "${workspaceFolder}",
       "stopAtEntry": false
     },
@@ -18,8 +18,8 @@
       "justMyCode": true,
       "symbolOptions": {
         "searchPaths": [
-          "${workspaceFolder}/src/CalibrationSuite.Filter/bin/Debug/net8.0",
-          "${workspaceFolder}/src/CalibrationSuite.Core/bin/Debug/net8.0"
+          "${workspaceFolder}/src/CalibrationSuite.Filter/bin/Debug/net10.0",
+          "${workspaceFolder}/src/CalibrationSuite.Core/bin/Debug/net10.0"
         ]
       }
     }

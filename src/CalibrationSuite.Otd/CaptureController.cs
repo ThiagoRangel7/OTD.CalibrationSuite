@@ -46,20 +46,13 @@ public sealed record CaptureProgress(int Index, int Captured, int Total, Point2 
 }
 
 // The lock only joins UI commands with the serialized acquisition consumer. WPF never samples a burst.
-public sealed class CaptureController
+public sealed class CaptureController(CaptureDraft draft)
 {
-    private readonly object sync = new();
-    private readonly CaptureDraft draft;
-    private readonly CaptureBurst burst;
+    private readonly Lock sync = new();
+    private readonly CaptureBurst burst = new(draft.Settings, draft.Geometry);
     private bool? reportsTilt;
     private (double Time, int Index)? accepted;
     public static double Now => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
-
-    public CaptureController(CaptureDraft draft)
-    {
-        this.draft = draft;
-        burst = new(draft.Settings, draft.Geometry);
-    }
 
     public void Read(ReportReading reading)
     {
@@ -73,7 +66,7 @@ public sealed class CaptureController
                 burst.CheckTimeout(time);
                 return;
             }
-            if (reading.Kind != ReadingKind.Paired || reading.Position == null)
+            if (reading is not { Kind: ReadingKind.Paired, Position: { } position })
             {
                 burst.Reject(time, reading.Status);
                 return;
@@ -90,9 +83,7 @@ public sealed class CaptureController
                 return;
             }
 
-            var position = reading.Position.Value;
-            var tilt = reading.Tilt ?? default;
-            var sample = burst.Add(time, new(position.X, position.Y), new(tilt.X, tilt.Y));
+            var sample = burst.Add(time, position, reading.Tilt ?? default);
             if (sample == null)
                 return;
             try

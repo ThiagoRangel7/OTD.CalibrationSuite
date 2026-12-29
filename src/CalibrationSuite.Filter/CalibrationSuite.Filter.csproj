@@ -4,7 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../CalibrationSuite.Core/CalibrationSuite.Core.csproj" />
-    <PackageReference Include="OpenTabletDriver.Plugin" Version="0.6.7" ExcludeAssets="runtime" />
+    <PackageReference Include="OpenTabletDriver.Plugin" Version="0.6.8.1" ExcludeAssets="runtime" />
     <FilterPackageInput Include="$(MSBuildProjectDirectory)/bin/$(Configuration)/$(TargetFramework)/CalibrationSuite.Filter.dll" />
     <FilterPackageInput Include="$(MSBuildProjectDirectory)/bin/$(Configuration)/$(TargetFramework)/CalibrationSuite.Core.dll" />
     <FilterPackageInput Include="$(MSBuildProjectDirectory)/bin/$(Configuration)/$(TargetFramework)/NetTopologySuite.dll" />

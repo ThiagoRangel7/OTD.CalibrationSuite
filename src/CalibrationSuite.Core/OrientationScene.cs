@@ -7,10 +7,9 @@ public static class OrientationScene
 
     public static Point2 PointAt(double radius, double azimuthDeg)
     {
-        double azimuth = azimuthDeg * Math.PI / 180;
+        double azimuth = double.DegreesToRadians(azimuthDeg);
         return new(radius * Math.Cos(azimuth), radius * Math.Sin(azimuth));
     }
-
 }
 
 public readonly record struct OverlayBounds(double Left, double Top, double Width, double Height)
@@ -39,31 +38,19 @@ public static class CaptureOverlay
     // the display and both cards; neither the target region nor its tolerance is inflated.
     public static double GuidanceRadius(double width, double height, Point2 target, OverlayBounds primary, OverlayBounds secondary)
     {
-        double radius = Math.Min(MaxGuidanceRadius, Math.Min(target.X - 5, width - target.X - 5));
-        radius = Math.Min(radius, Math.Min(target.Y - 5, height - target.Y - 5));
-        radius = Math.Min(radius, Math.Min(primary.DistanceTo(target) - 12, secondary.DistanceTo(target) - 12));
-        return Math.Max(0, radius);
+        double[] limits = [MaxGuidanceRadius, target.X - 5, width - target.X - 5, target.Y - 5, height - target.Y - 5,
+            primary.DistanceTo(target) - 12, secondary.DistanceTo(target) - 12];
+        return Math.Max(0, limits.Min());
     }
 
     public static OverlayBounds Place(double width, double height, Point2 target,
         double panelWidth, double panelHeight, double margin, OverlayBounds? avoid = null)
     {
         double right = Math.Max(margin, width - panelWidth - margin), bottom = Math.Max(margin, height - panelHeight - margin);
-        var best = new OverlayBounds(0, 0, panelWidth, panelHeight);
-        double distance = double.NegativeInfinity;
-        ReadOnlySpan<Point2> corners = stackalloc Point2[]
-        { new(margin, margin), new(right, margin), new(margin, bottom), new(right, bottom) };
-        foreach (var corner in corners)
-        {
-            var bounds = new OverlayBounds(corner.X, corner.Y, panelWidth, panelHeight);
-            if (avoid is { } occupied && bounds.Overlaps(occupied, 8))
-                continue;
-            double nextDistance = bounds.DistanceTo(target);
-            if (nextDistance <= distance)
-                continue;
-            best = bounds;
-            distance = nextDistance;
-        }
-        return best;
+        OverlayBounds At(double left, double top) => new(left, top, panelWidth, panelHeight);
+        OverlayBounds[] corners = [At(margin, margin), At(right, margin), At(margin, bottom), At(right, bottom)];
+        // Use the free corner farthest from the nib.
+        return corners.Where(corner => avoid is not { } occupied || !corner.Overlaps(occupied, 8))
+            .DefaultIfEmpty(At(0, 0)).MaxBy(corner => corner.DistanceTo(target));
     }
 }

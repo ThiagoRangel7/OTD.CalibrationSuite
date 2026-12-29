@@ -1,6 +1,6 @@
 # Calibration Suite specification
 
-A Windows calibrator and OTD 0.6.7 PreTransform filter for display tablets. The app measures pen position error at screen targets; the filter interpolates those measurements. This is an approximate error field, not an exact inverse or a physical-accuracy guarantee.
+A Windows calibrator and OTD 0.6.8.1 PreTransform filter for display tablets. The app measures pen position error at screen targets; the filter interpolates those measurements. This is an approximate error field, not an exact inverse or a physical-accuracy guarantee.
 
 ## Components and ownership
 
@@ -185,7 +185,7 @@ Use independent expectations for vertex reproduction, triangle/grid continuity, 
 
 ## OTD contract references
 
-Use the pinned source under `artifacts/otd-source`, prepared by a normal build. The adjacent `OpenTabletDriver-0.6.7` and `Sample Plugins` trees were also reviewed as read-only references. Key upstream files:
+Use the pinned source under `artifacts/otd-source`, prepared by a normal build. Key upstream files:
 
 | Contract | Paths within OTD |
 | --- | --- |
@@ -197,4 +197,4 @@ Use the pinned source under `artifacts/otd-source`, prepared by a normal build. 
 | Generated property UI and Save/Apply | `OpenTabletDriver.UX/Controls/GeneratedControls.cs`, `OpenTabletDriver.UX/Controls/PluginSettingStoreEditor.cs`, `OpenTabletDriver.UX/MainForm.cs` |
 | Installation/UI extension limits | `OpenTabletDriver.UX/Windows/Plugins/PluginManagerWindow.cs`, `OpenTabletDriver.Plugin/Attributes/ActionAttribute.cs` |
 
-UX/Daemon source is available in the exact source ZIP or adjacent reference tree. These contracts do not define universal tilt signs or physical accuracy.
+UX and Daemon source is not extracted there; read it in the pinned archive, `artifacts/otd-<commit>.zip`. These contracts do not define universal tilt signs or physical accuracy.

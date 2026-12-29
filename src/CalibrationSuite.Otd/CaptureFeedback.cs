@@ -22,7 +22,7 @@ public sealed record CaptureFeedback(CaptureCue Cue, string Symbol, string Headi
     {
         bool available = reading is { Kind: ReadingKind.Paired, Position: not null };
         bool ready = available && (!state.UsesTilt || reading!.Tilt is { } tilt
-            && (state.RequestedTilt is not { } target || OrientationGuidance.WithinTolerance(new(tilt.X, tilt.Y), target, tolerance)));
+            && (state.RequestedTilt is not { } target || OrientationGuidance.WithinTolerance(tilt, target, tolerance)));
         CaptureFeedback Feedback(CaptureCue cue, string symbol, string heading, string hint) =>
             new(cue, symbol, heading, hint)
             {

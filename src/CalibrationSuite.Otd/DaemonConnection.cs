@@ -17,6 +17,7 @@ public interface IAcquisitionDaemon
 public sealed class DaemonConnection : IAcquisitionDaemon
 {
     private readonly RpcClient<IDriverDaemon> client;
+    private IDriverDaemon Daemon => client.Instance ?? throw new InvalidOperationException("Not connected to OTD.");
     private Task? connecting;
     public event EventHandler<DebugReportData>? DeviceReport;
     public event EventHandler? Invalidated;
@@ -42,13 +43,13 @@ public sealed class DaemonConnection : IAcquisitionDaemon
     {
         if (!client.IsConnected)
             await client.Connect().ConfigureAwait(false);
-        AppInfo.Current = await client.Instance.GetApplicationInfo().ConfigureAwait(false);
+        AppInfo.Current = await Daemon.GetApplicationInfo().ConfigureAwait(false);
         AppInfo.PluginManager = new DesktopPluginManager();
         AppInfo.PluginManager.Load();
-        client.Instance.DeviceReport += (_, report) => DeviceReport?.Invoke(this, report);
-        client.Instance.TabletsChanged += (_, _) => Invalidated?.Invoke(this, EventArgs.Empty);
+        Daemon.DeviceReport += (_, report) => DeviceReport?.Invoke(this, report);
+        Daemon.TabletsChanged += (_, _) => Invalidated?.Invoke(this, EventArgs.Empty);
     }
 
-    public Task SetDebug(bool enabled) => client.Instance.SetTabletDebug(enabled);
-    public async Task<TabletReference[]> GetTablets() => (await client.Instance.GetTablets().ConfigureAwait(false)).ToArray();
+    public Task SetDebug(bool enabled) => Daemon.SetTabletDebug(enabled);
+    public async Task<TabletReference[]> GetTablets() => [.. await Daemon.GetTablets().ConfigureAwait(false)];
 }

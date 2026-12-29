@@ -9,7 +9,6 @@ public enum CaptureBurstStatus
 public sealed class CaptureBurst(CaptureSettings settings, SourceGeometry geometry)
 {
     private readonly List<(Point2 Position, Point2 Tilt)> samples = [];
-    private double[] scratch = [];
     private Point2? requested;
     private double started, first, last;
     public CaptureBurstStatus Status { get; private set; }
@@ -78,14 +77,11 @@ public sealed class CaptureBurst(CaptureSettings settings, SourceGeometry geomet
         if (time - first < settings.CaptureWindowMs || samples.Count < settings.MinSamplesPerCapture)
             return null;
 
-        // One reusable buffer serves all four medians and both percentiles.
-        // Sort a copy of each coordinate; every original report still contributes.
-        if (scratch.Length < samples.Count)
-            scratch = new double[samples.Capacity];
-        var medianPosition = new Point2(Median(static sample => sample.Position.X), Median(static sample => sample.Position.Y));
-        var medianTilt = new Point2(Median(static sample => sample.Tilt.X), Median(static sample => sample.Tilt.Y));
-        double position95 = Deviation95(medianPosition, position: true);
-        double tilt95 = Deviation95(medianTilt, position: false);
+        // Every report contributes to the medians and percentiles; outliers are not trimmed.
+        var medianPosition = Median(samples.Select(sample => sample.Position));
+        var medianTilt = Median(samples.Select(sample => sample.Tilt));
+        double position95 = Length95(samples.Select(sample => Millimeters(sample.Position - medianPosition)));
+        double tilt95 = Length95(samples.Select(sample => sample.Tilt - medianTilt));
         if (!double.IsFinite(position95) || !double.IsFinite(tilt95)
             || position95 > settings.PositionStabilityMm || tilt95 > settings.TiltStability)
         {
@@ -97,25 +93,21 @@ public sealed class CaptureBurst(CaptureSettings settings, SourceGeometry geomet
         return new(medianPosition, medianTilt);
     }
 
-    private double Median(Func<(Point2 Position, Point2 Tilt), double> coordinate)
+    private Point2 Millimeters(Point2 raw) => new(raw.X * geometry.WidthMm / geometry.MaxX, raw.Y * geometry.HeightMm / geometry.MaxY);
+
+    private static Point2 Median(IEnumerable<Point2> points) => new(Median(points.Select(p => p.X)), Median(points.Select(p => p.Y)));
+
+    private static double Median(IEnumerable<double> values)
     {
-        for (int i = 0; i < samples.Count; i++)
-            scratch[i] = coordinate(samples[i]);
-        Array.Sort(scratch, 0, samples.Count);
-        int middle = samples.Count / 2;
-        return samples.Count % 2 == 1 ? scratch[middle] : scratch[middle - 1] / 2 + scratch[middle] / 2;
+        double[] sorted = [.. values.Order()];
+        int middle = sorted.Length / 2;
+        return sorted.Length % 2 == 1 ? sorted[middle] : sorted[middle - 1] / 2 + sorted[middle] / 2;
     }
 
-    private double Deviation95(Point2 median, bool position)
+    // Nearest rank: one-based position ceil(0.95 * count) in sorted order.
+    private static double Length95(IEnumerable<Point2> offsets)
     {
-        for (int i = 0; i < samples.Count; i++)
-        {
-            var delta = (position ? samples[i].Position : samples[i].Tilt) - median;
-            if (position)
-                delta = new(delta.X * geometry.WidthMm / geometry.MaxX, delta.Y * geometry.HeightMm / geometry.MaxY);
-            scratch[i] = Math.Sqrt(Point2.Dot(delta, delta));
-        }
-        Array.Sort(scratch, 0, samples.Count);
-        return scratch[(int)Math.Ceiling(0.95 * samples.Count) - 1];
+        double[] sorted = [.. offsets.Select(offset => Math.Sqrt(Point2.Dot(offset, offset))).Order()];
+        return sorted[(int)Math.Ceiling(0.95 * sorted.Length) - 1];
     }
 }

@@ -1,6 +1,6 @@
 # Build and debug
 
-Use .NET SDK **10.0.401**, the .NET 8 Windows Desktop runtime, and Windows PowerShell 5.1. [README](../README.md) covers normal Release use.
+Use .NET SDK **10.0.405**, the .NET 10 Windows Desktop runtime, and Windows PowerShell 5.1. [README](../README.md) covers normal Release use.
 
 ## Editor builds
 
@@ -44,4 +44,4 @@ This reads installation/tablet metadata without enabling debug or accessing sett
 
 A fresh checkout built without adjacent source; cached preparation also worked without network. All six solution configuration/platform combinations built. Visual Studio 2026 and VS Code loaded the solution; normal Visual Studio Build Solution completed successfully. An earlier `devenv /Build` run emitted an automatic-restore exception, so it was not counted as a clean editor check.
 
-The user reported build, launch, tests, and Release filter installation passing on 2026-10-03. Interactive filter breakpoints and broader editor/device configurations remain unverified. [Dependency maintenance](DEPENDENCIES.md#updating) describes pin changes.
+The user reported build, launch, tests, and Release filter installation passing on 2026-10-03. Those checks and the editor checks above ran on OTD 0.6.7 and have not been repeated since the move to 0.6.8.1. Interactive filter breakpoints and broader editor/device configurations remain unverified. [Dependency maintenance](DEPENDENCIES.md#updating) describes pin changes.

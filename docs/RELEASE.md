@@ -4,7 +4,7 @@ The project is unreleased. Local candidates are ready for final device workflow 
 
 ## Scope
 
-Windows x64 Calibrator, OTD 0.6.7, and one display tablet with aligned full-digitizer/full-screen mapping. Absolute pen position is required; paired tilt is optional. Guidance uses reported coordinates, and position-only capture asks the user to hold upright without verifying posture. [README](../README.md) covers setup and use.
+Windows x64, OTD 0.6.8.1, and one display tablet with aligned full-digitizer/full-screen mapping. Absolute pen position is required; paired tilt is optional. Guidance uses reported coordinates, and position-only capture asks the user to hold upright without verifying posture. [README](../README.md) covers setup and use.
 
 Common OTD interfaces do not establish broad hardware accuracy. Check reachable targets, stable sampling, usable coverage, and actual correction on each supported setup. Physical-angle certification is not a release gate.
 
@@ -20,7 +20,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Package-Release.
 | Output | Contents |
 | --- | --- |
 | `CalibrationSuite.zip` | Filter/Core/NTS DLLs, metadata, and licenses at ZIP root |
-| `CalibrationSuite.Calibrator.Windows.zip` | Complete Windows x64 app and notices; requires .NET 8 Windows Desktop runtime |
+| `CalibrationSuite.Calibrator.Windows.zip` | Complete Windows x64 app and notices; requires .NET 10 Windows Desktop runtime |
 | `CalibrationSuite.Source.zip` | Working-tree source/build inputs and exact upstream source ZIP |
 | `CalibrationSuite.json` | Registry metadata with versioned download URL and actual filter ZIP hash |
 | `SHA256SUMS.txt` | Checksums of all three archives |
@@ -49,6 +49,6 @@ After device review and publication authorization, commit the reviewed source, c
 
 ## Verification record
 
-Before this simplification, the 2026-10-12 Debug/Release builds passed without warnings/errors and each passed 177 non-live tests. WPF/input checks, locked restore, and the transitive dependency audit also passed. This pass retains those behavioral checks; current results are recorded in [optimization notes](OPTIMIZATION.md#readability-pass).
+On 2026-12-28, with OTD 0.6.8.1 and .NET 10, Debug and Release builds passed without warnings, each with 185 non-live tests. WPF/input checks, locked restore, the transitive dependency audit, and release packaging also passed. All 69 WPF renders matched the previous version byte for byte, and the read-only live check connected to an installed OTD 0.6.8.1 daemon. Capture and correction have not been tried on the device since the move.
 
 Final device review and publication remain pending.

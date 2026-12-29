@@ -11,8 +11,8 @@ public class CaptureLayoutTests
     {
         var settings = new CaptureSettings();
         var grid = settings.CreateGrid(new(20000, 10000, 200, 100));
-        Assert.Equal(new double[] { 1500, 5000, 8500 }, grid.PreTransformRowCoordinates);
-        Assert.Equal(new double[] { 1500, 10000, 18500 }, grid.PreTransformColumnCoordinates);
+        Assert.Equal([1500, 5000, 8500], grid.PreTransformRowCoordinates);
+        Assert.Equal([1500, 10000, 18500], grid.PreTransformColumnCoordinates);
         var poses = settings.CreatePoses();
         Assert.Equal(153, grid.PreTransformRowCoordinates.Length * grid.PreTransformColumnCoordinates.Length * poses.Length);
         Assert.Equal(new RequestedPose(0), poses[0]);
@@ -28,7 +28,7 @@ public class CaptureLayoutTests
     {
         var settings = new CaptureSettings { RowCount = 2, ColumnCount = 4, GridInsetMm = 10, TiltDirections = 4, TiltLevels = 1 };
         var grid = settings.CreateGrid(Geometry);
-        Assert.Equal(new double[] { 100, 900 }, grid.PreTransformRowCoordinates);
+        Assert.Equal([100, 900], grid.PreTransformRowCoordinates);
         Assert.Equal(100, grid.PreTransformColumnCoordinates[0]);
         Assert.Equal(900, grid.PreTransformColumnCoordinates[^1]);
         Assert.Equal(5, settings.CreatePoses().Length);

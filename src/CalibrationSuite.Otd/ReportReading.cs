@@ -1,4 +1,3 @@
-using System.Numerics;
 using CalibrationSuite.Core;
 using OpenTabletDriver.Desktop.RPC;
 using OpenTabletDriver.Plugin.Tablet;
@@ -9,14 +8,14 @@ public enum ReadingKind
 {
     Paired, Auxiliary, Rejected
 }
-public sealed record ReportReading(long Timestamp, Vector2? Position, Vector2? Tilt, uint? Pressure, string Status,
+public sealed record ReportReading(long Timestamp, Point2? Position, Point2? Tilt, uint? Pressure, string Status,
     ReadingKind Kind = ReadingKind.Paired, string? ReportType = null);
 
 public static class ReportReadingFactory
 {
     public static ReportReading Read(DebugReportData data, long timestamp)
     {
-        object report;
+        object? report;
         try
         {
             report = data.ToObject();
@@ -29,9 +28,9 @@ public static class ReportReadingFactory
 
     public static ReportReading Read(IDeviceReport report, long timestamp)
     {
-        Vector2? position = report is IAbsolutePositionReport p ? p.Position : null;
-        Vector2? tilt = report is ITiltReport t ? t.Tilt : null;
-        uint? pressure = report is ITabletReport pen ? pen.Pressure : null;
+        Point2? position = (report as IAbsolutePositionReport)?.Position;
+        Point2? tilt = (report as ITiltReport)?.Tilt;
+        uint? pressure = (report as ITabletReport)?.Pressure;
         var (kind, status) = report switch
         {
             OutOfRangeReport => (ReadingKind.Rejected, "Out of range"),
@@ -39,7 +38,7 @@ public static class ReportReadingFactory
             IEraserReport { Eraser: true } => (ReadingKind.Rejected, "Eraser — nib calibration unavailable"),
             _ when position == null && tilt == null => (ReadingKind.Auxiliary, "Auxiliary report — no pen position"),
             _ when position == null => (ReadingKind.Rejected, "Unsupported pen report — position missing"),
-            _ when !PreviewGeometry.Finite(position.Value) || tilt is { } value && !PreviewGeometry.Finite(value) => (ReadingKind.Rejected, "Nonfinite pen reading"),
+            _ when position is { IsFinite: false } || tilt is { IsFinite: false } => (ReadingKind.Rejected, "Nonfinite pen reading"),
             _ => (ReadingKind.Paired, tilt == null ? "Raw pen position — no tilt reported" : "Raw pen position and tilt")
         };
         return new(timestamp, position, tilt, pressure, status, kind, report.GetType().FullName);

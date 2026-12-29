@@ -4,6 +4,7 @@ using System.Reflection;
 using CalibrationSuite.Filter;
 using Newtonsoft.Json;
 using OpenTabletDriver.Desktop;
+using OpenTabletDriver.Desktop.Output;
 using OpenTabletDriver.Desktop.Profiles;
 using OpenTabletDriver.Desktop.Reflection;
 using OpenTabletDriver.Plugin.Output;
@@ -50,14 +51,14 @@ public class DeliveryTests
             var settings = new Settings
             {
                 Profiles = new ProfileCollection(new[] {
-                    new Profile { Tablet = "Intended display tablet", Filters = new() { store } },
-                    new Profile { Tablet = "Other profile" }
+                    new Profile { Tablet = "Intended display tablet", OutputMode = new(typeof(AbsoluteMode)), Filters = new() { store } },
+                    new Profile { Tablet = "Other profile", OutputMode = new(typeof(AbsoluteMode)) }
                 })
             };
             var file = new FileInfo(Path.Combine(directory, "settings-backup.json"));
             settings.Serialize(file);
             Assert.True(Settings.TryDeserialize(file, out var restored));
-            var saved = Assert.Single(restored.Profiles[0].Filters);
+            var saved = Assert.Single(restored.Profiles[0].Filters)!;
             Assert.True(saved.Enable);
             Assert.Empty(restored.Profiles[1].Filters);
             Assert.Equal(payload, saved[nameof(CalibrationFilter.CalibrationJson)].GetValue<string>());
@@ -65,23 +66,23 @@ public class DeliveryTests
             var digitizer = tablet.Properties.Specifications.Digitizer;
             digitizer.MaxX = digitizer.MaxY = 1000;
             digitizer.Width = digitizer.Height = 100;
-            var filter = saved.Construct<IPositionedPipelineElement<IDeviceReport>>(tablet);
+            var filter = saved.Construct<IPositionedPipelineElement<IDeviceReport>>(tablet)!;
             IDeviceReport report = new TiltTabletReport { Position = new(500, 500), Tilt = new(12, -8) };
             filter.Consume(report);
             Assert.Equal(new Vector2(498, 497), ((IAbsolutePositionReport)report).Position);
             saved.Enable = false;
             restored.Serialize(file);
             Assert.True(Settings.TryDeserialize(file, out var bypassed));
-            Assert.False(bypassed.Profiles[0].Filters[0].Enable);
-            Assert.Equal(payload, bypassed.Profiles[0].Filters[0][nameof(CalibrationFilter.CalibrationJson)].GetValue<string>());
+            Assert.False(bypassed.Profiles[0].Filters[0]!.Enable);
+            Assert.Equal(payload, bypassed.Profiles[0].Filters[0]![nameof(CalibrationFilter.CalibrationJson)].GetValue<string>());
             saved[nameof(CalibrationFilter.CalibrationJson)].SetValue("");
-            saved.Construct<IPositionedPipelineElement<IDeviceReport>>(tablet).Consume(report);
+            saved.Construct<IPositionedPipelineElement<IDeviceReport>>(tablet)!.Consume(report);
             Assert.Equal(new Vector2(498, 497), ((IAbsolutePositionReport)report).Position);
             Assert.True(AppInfo.PluginManager.UninstallPlugin(context));
             Assert.Empty(AppInfo.PluginManager.GetLoadedPlugins());
             Assert.False(Directory.Exists(pluginPath));
             Assert.True(Settings.TryDeserialize(file, out var afterRemoval));
-            Assert.Equal(payload, afterRemoval.Profiles[0].Filters[0][nameof(CalibrationFilter.CalibrationJson)].GetValue<string>());
+            Assert.Equal(payload, afterRemoval.Profiles[0].Filters[0]![nameof(CalibrationFilter.CalibrationJson)].GetValue<string>());
         }
         finally
         {

@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -8,10 +9,14 @@ public sealed class CalibrationException(string message, string? parameterName =
     public string? ParameterName { get; } = parameterName;
 }
 
-public readonly record struct Point2(
-    [property: JsonRequired] double X, [property: JsonRequired] double Y)
+// Structs need the attribute: otherwise System.Text.Json skips this constructor and reads missing coordinates as zero.
+[method: JsonConstructor]
+public readonly record struct Point2(double X, double Y)
 {
     [JsonIgnore] public bool IsFinite => double.IsFinite(X) && double.IsFinite(Y);
+    // OTD reports are single precision: widening them is exact, going back can round or overflow.
+    public static implicit operator Point2(Vector2 value) => new(value.X, value.Y);
+    public static explicit operator Vector2(Point2 value) => new((float)value.X, (float)value.Y);
     public static Point2 operator +(Point2 a, Point2 b) => new(a.X + b.X, a.Y + b.Y);
     public static Point2 operator -(Point2 a, Point2 b) => new(a.X - b.X, a.Y - b.Y);
     public static Point2 operator *(Point2 a, double b) => new(a.X * b, a.Y * b);
@@ -19,9 +24,7 @@ public readonly record struct Point2(
     public static double Cross(Point2 a, Point2 b) => a.X * b.Y - a.Y * b.X;
 }
 
-public sealed record SourceGeometry(
-    [property: JsonRequired] double MaxX, [property: JsonRequired] double MaxY,
-    [property: JsonRequired] double WidthMm, [property: JsonRequired] double HeightMm)
+public sealed record SourceGeometry(double MaxX, double MaxY, double WidthMm, double HeightMm)
 {
     public void Validate()
     {
@@ -33,6 +36,9 @@ public sealed record SourceGeometry(
     public bool Matches(SourceGeometry other) => Close(MaxX, other.MaxX) && Close(MaxY, other.MaxY)
         && Close(WidthMm, other.WidthMm) && Close(HeightMm, other.HeightMm);
     private static bool Close(double a, double b) => Math.Abs(a - b) <= 1e-6 * Math.Max(Math.Abs(a), Math.Abs(b));
+
+    // The full digitizer covers the full viewport. WPF supplies viewport dimensions in DIPs.
+    public Vector2 ToDisplay(Point2 raw, Vector2 viewport) => (Vector2)raw / new Vector2((float)MaxX, (float)MaxY) * viewport;
 }
 
 // Descriptive capture metadata; correction uses only measured Position/Tilt.
@@ -40,13 +46,9 @@ public readonly record struct RequestedPose(double Magnitude, double? DirectionD
 {
     [JsonIgnore] public Point2 Offset => OrientationScene.PointAt(Magnitude, DirectionDeg ?? 0);
 }
-public sealed record CalibrationSample(
-    [property: JsonRequired] Point2 Position, [property: JsonRequired] Point2 Tilt,
-    RequestedPose? RequestedPose = null);
-public sealed record CalibrationNode([property: JsonRequired] CalibrationSample[] Samples);
-public sealed record CalibrationGrid(
-    [property: JsonRequired] double[] PreTransformRowCoordinates,
-    [property: JsonRequired] double[] PreTransformColumnCoordinates);
+public sealed record CalibrationSample(Point2 Position, Point2 Tilt, RequestedPose? RequestedPose = null);
+public sealed record CalibrationNode(CalibrationSample[] Samples);
+public sealed record CalibrationGrid(double[] PreTransformRowCoordinates, double[] PreTransformColumnCoordinates);
 
 // These are editable serialization models. Preparation copies all evaluator inputs.
 public sealed record CalibrationData
@@ -71,7 +73,8 @@ public sealed record CalibrationData
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        RespectRequiredConstructorParameters = true // A record parameter without a default must be present.
     };
 
     public static CalibrationData Identity => new() { Mode = "identity" };

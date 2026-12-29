@@ -335,8 +335,8 @@ public class CaptureTests
         Assert.Throws<CalibrationException>(() => tiltDraft.ToData());
     }
 
-    private static ReportReading Reading(double time, ReadingKind kind = ReadingKind.Paired, Vector2? tilt = null, uint pressure = 0) =>
-        new((long)(time * Stopwatch.Frequency / 1000), new(100, 100), tilt ?? Vector2.Zero, pressure, "Rejected pen", kind);
+    private static ReportReading Reading(double time, ReadingKind kind = ReadingKind.Paired, Point2 tilt = default, uint pressure = 0) =>
+        new((long)(time * Stopwatch.Frequency / 1000), new(100, 100), tilt, pressure, "Rejected pen", kind);
 
     [Fact]
     public void ControllerIgnoresAuxiliaryReportsAndNeverCapturesFromPressureOrStaleTilt()
@@ -391,7 +391,7 @@ public class CaptureTests
             Assert.Equal(1, draft.CapturedCount);
         }
         finally { acquisition.Cancel(); await run.WaitAsync(TimeSpan.FromSeconds(3)); }
-        Assert.Equal(new[] { true, false }, daemon.DebugCalls);
+        Assert.Equal([true, false], daemon.DebugCalls);
     }
 
     [Fact]
@@ -454,10 +454,9 @@ public class CaptureTests
         double time = 0;
         while (!draft.Complete)
         {
-            var requested = draft.RequestedTilt ?? new Point2(5, -10);
-            var tilt = new Vector2((float)requested.X, (float)requested.Y);
-            var target = draft.CurrentTarget;
-            var position = new Vector2((float)target.X + 2, (float)target.Y - 3);
+            // Reports carry single-precision values.
+            Point2 tilt = (Vector2)(draft.RequestedTilt ?? new(5, -10));
+            Point2 position = (Vector2)(draft.CurrentTarget + new Point2(2, -3));
             Assert.True(controller.Start(time));
             controller.Read(Reading(time, tilt: tilt) with
             {

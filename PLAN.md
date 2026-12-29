@@ -25,7 +25,7 @@ The current app supports absolute pen reports with or without tilt through OTD i
 
 Code cleanup removes redundant capture state, recapture handoff fields, duplicate test reports, and manual hashing. WPF layout uses native collection initializers. Sampling thresholds, measured JSON, interpolation, dependency pins, and all controls are retained.
 
-Documentation now separates usage, specification, maintenance, and release checks. Milestone notes retain useful evidence and limitations without repeating commands or superseded designs. [Optimization notes](docs/OPTIMIZATION.md) retain the runtime decisions and benchmark baseline.
+Documentation now separates usage, specification, maintenance, and release checks. Milestone notes retain useful evidence and limitations without repeating commands or superseded designs. [Optimization notes](docs/OPTIMIZATION.md) retain the runtime decisions and benchmarks.
 
 ## Remaining work
 

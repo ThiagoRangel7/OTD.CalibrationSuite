@@ -1,6 +1,6 @@
 Calibration Suite for OpenTabletDriver
 
-Requirements: Windows x64, .NET 8 Windows Desktop Runtime, and OpenTabletDriver 0.6.7.
+Requirements: Windows x64, .NET 10 Windows Desktop Runtime, and OpenTabletDriver 0.6.8.1.
 Install the separate CalibrationSuite.zip filter through OTD Plugin Manager and restart OTD.
 Extract this entire archive and launch CalibrationSuite.Calibrator.exe.
 

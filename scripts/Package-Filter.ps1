@@ -4,17 +4,17 @@ $root = Split-Path $PSScriptRoot -Parent
 $output = Join-Path $root "artifacts/filter-package/$Configuration"
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 $files = @(
-    "src/CalibrationSuite.Filter/bin/$Configuration/net8.0/CalibrationSuite.Filter.dll",
-    "src/CalibrationSuite.Filter/bin/$Configuration/net8.0/CalibrationSuite.Core.dll",
-    "src/CalibrationSuite.Filter/bin/$Configuration/net8.0/NetTopologySuite.dll",
+    "src/CalibrationSuite.Filter/bin/$Configuration/net10.0/CalibrationSuite.Filter.dll",
+    "src/CalibrationSuite.Filter/bin/$Configuration/net10.0/CalibrationSuite.Core.dll",
+    "src/CalibrationSuite.Filter/bin/$Configuration/net10.0/NetTopologySuite.dll",
     'packaging/metadata.json',
     'packaging/NOTICE.txt',
     'LICENSE',
     'packaging/NetTopologySuite.LICENSE.md'
 )
 if ($Configuration -eq 'Debug') {
-    $files += "src/CalibrationSuite.Filter/bin/$Configuration/net8.0/CalibrationSuite.Filter.pdb"
-    $files += "src/CalibrationSuite.Filter/bin/$Configuration/net8.0/CalibrationSuite.Core.pdb"
+    $files += "src/CalibrationSuite.Filter/bin/$Configuration/net10.0/CalibrationSuite.Filter.pdb"
+    $files += "src/CalibrationSuite.Filter/bin/$Configuration/net10.0/CalibrationSuite.Core.pdb"
 }
 Add-Type -AssemblyName System.IO.Compression
 # An explicit list keeps host-owned and Calibrator dependencies out of the ZIP.

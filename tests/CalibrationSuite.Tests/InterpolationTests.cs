@@ -75,7 +75,8 @@ public class InterpolationTests
         var random = new Random(123);
         for (int i = 0; i < 12; i++)
         {
-            var shuffled = samples.OrderBy(_ => random.Next()).ToArray();
+            CalibrationSample[] shuffled = [.. samples];
+            random.Shuffle(shuffled);
             var reordered = NodeMesh.Prepare(shuffled, default);
             foreach (var tilt in new Point2[] { new(3, 7), new(0, 0), new(60, 8), new(-5, -7) })
                 Assert.Equal(original.Evaluate(tilt), reordered.Evaluate(tilt));

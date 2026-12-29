@@ -5,8 +5,8 @@ Runtime work is prepared outside report processing. Readability changes remove r
 ## Retained decisions
 
 - `NodeMesh` caches triangle bounds, edge vectors, inverse areas, and boundary arithmetic. Bounds skip irrelevant triangles; robust predicates still decide inclusion. Correction allocates no managed memory in the existing checks.
-- `CaptureBurst` reuses one sorting buffer for four medians and two percentiles. Every original report still contributes; smaller later bursts do not reuse stale values.
-- `CaptureDraft` keeps a captured count and contiguous recapture range. Completed nodes are validated once; export groups already-checked samples without rebuilding meshes.
+- `CaptureBurst` sorts a fresh copy for each median and percentile. This allocates about 14 KB once per finished burst, which is not worth a reusable buffer. Every original report contributes.
+- `CaptureDraft` keeps one contiguous recapture range and counts captured samples on demand. Completed nodes are validated once; export groups already-checked samples without rebuilding meshes.
 - Acceptance serializes a snapshot once, so repeated Copy does not rebuild JSON or meshes.
 - WPF uses automatic card heights, viewport-driven sizing, and cached guidance hit-test geometry.
 - Incremental filter packaging tracks assemblies, symbols, metadata, notices, and scripts. Unchanged builds reuse the ZIP.
@@ -14,34 +14,20 @@ Runtime work is prepared outside report processing. Readability changes remove r
 
 ## Recorded measurements
 
-The synthetic runner warms operations and reports the median of five passes plus managed bytes per operation. The original baseline used commit `1da0d31`; the later snapshot includes the readable comparer and burst changes. Both used Release, SDK 10.0.401, and .NET 8 on this Windows host.
+The synthetic runner warms operations and reports the median of five passes plus managed bytes per operation. These are ranges over three runs on 2026-12-28, in Release with SDK 10.0.405 and .NET 10 on this Windows host.
 
-| Operation | Original baseline | Later snapshot | Allocation before → after |
-| --- | ---: | ---: | ---: |
-| Prepared tablet-reference comparison | 60.31 µs | 30.59 µs | 44,480 → 22,240 bytes |
-| Captured-count read, 10,000 slots | 17.73 µs | Constant-time field read | 32 → 0 bytes |
-| Correction inside tilt hull | 0.264 µs | 0.123 µs | 0 → 0 bytes |
-| Correction outside tilt hull | 1.377 µs | 0.956 µs | 0 → 0 bytes |
-| Capture burst, 64 reports | 29.60 µs | 20.43 µs | 14,912 → 80 bytes |
+| Operation | Time | Allocation |
+| --- | ---: | ---: |
+| Tablet-reference comparison | 34 µs | 22,864 bytes |
+| Captured-count read, 10,000 slots | 4.3 µs | 0 bytes |
+| Correction inside tilt hull | 0.17–0.33 µs | 0 bytes |
+| Correction outside tilt hull | 0.19–0.20 µs | 0 bytes |
+| Capture burst, 64 reports | 37 µs | 14,720 bytes |
 
-These are local historical microbenchmarks, not hardware accuracy or latency claims. An intermediate manual comparer was faster and allocation-free; the structural comparer trades that gain for less code. At 200 references/second, the recorded comparer costs about 6 ms and 4.4 MB per second, excluding RPC reconstruction.
+These are local microbenchmarks, not hardware accuracy or latency claims. At 200 references/second, the comparison costs about 7 ms and 4.6 MB per second, excluding RPC reconstruction.
 
 ```powershell
 dotnet run --project scripts/PerformanceChecks -c Release
 ```
 
 The runner uses synthetic data and opens no daemon connection.
-
-## Readability pass
-
-The 2026-10-12 cleanup removes duplicated capture activity state, recapture handoff fields, a forwarding text helper, repeated controller cleanup, duplicate pen-report fixtures, and manual hashing. WPF layout uses native collection initializers to show child hierarchy directly. All controls, sampling thresholds, correction equations, dependency pins, and measured JSON remain.
-
-Docs now have one usage guide, one specification, focused maintenance/release instructions, and short milestone evidence notes. Repeated checklists, obsolete physical-angle instructions, and contradictory milestone status were removed. License texts are retained.
-
-Production C# decreased from **20,279 to 19,921 syntax tokens**, excluding whitespace/comments. Documentation has about **71% fewer words** than the starting revision. Statements were expanded for readability; the reduction comes from removed state, duplication, and obsolete content.
-
-Debug and Release builds pass with zero warnings/errors and **177 non-live tests each**. All **69 WPF renders are byte-identical** to the baseline and representative layouts were inspected. The verifier also exercises both review recapture buttons and confirms that accepted data survives. Local Markdown links/anchors resolve, and the specification's JSON example loads and produces the expected correction.
-
-Windows PowerShell 5.1 cold source extraction/hash checks and release packaging pass. Archive contents/checksums and formatting/whitespace are checked. The performance runner still reports zero allocation for count reads and correction, 80 bytes per accepted burst, and 22,240 bytes per reference comparison; WPF update/layout measured 0.55 ms median / 0.66 ms p95 locally.
-
-Device workflow review and publication remain pending; no new hardware evidence is claimed.

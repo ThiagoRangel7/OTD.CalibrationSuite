@@ -43,15 +43,15 @@ public sealed class CalibrationFilter : IPositionedPipelineElement<IDeviceReport
     }
 
     public PipelinePosition Position => PipelinePosition.PreTransform;
-    public event Action<IDeviceReport>? Emit;
-    public void Consume(IDeviceReport report)
+    public event Action<IDeviceReport?>? Emit;
+    public void Consume(IDeviceReport? report)
     {
         if (!calibration.IsIdentity)
             CorrectPosition(report);
         Emit?.Invoke(report);
     }
 
-    private void CorrectPosition(IDeviceReport report)
+    private void CorrectPosition(IDeviceReport? report)
     {
         if (report is OutOfRangeReport or IProximityReport { NearProximity: false } or IEraserReport { Eraser: true })
             return;
@@ -63,18 +63,16 @@ public sealed class CalibrationFilter : IPositionedPipelineElement<IDeviceReport
             return;
         }
 
-        var raw = position.Position;
-        var orientation = calibration.RequiresTilt && report is ITiltReport tilt ? tilt.Tilt : Vector2.Zero;
-        if (calibration.RequiresTilt && report is not ITiltReport
-            || !PreviewGeometry.Finite(raw) || !PreviewGeometry.Finite(orientation))
+        Point2 raw = position.Position;
+        Point2? reported = calibration.RequiresTilt ? (report as ITiltReport)?.Tilt : default(Point2);
+        if (!raw.IsFinite || reported is not { IsFinite: true } tilt)
         {
             Unsupported();
             return;
         }
 
-        var corrected = calibration.Correct(new(raw.X, raw.Y), new(orientation.X, orientation.Y));
-        var result = new Vector2((float)corrected.X, (float)corrected.Y);
-        if (!PreviewGeometry.Finite(result))
+        var result = (Vector2)calibration.Correct(raw, tilt);
+        if (!((Point2)result).IsFinite)
         {
             Unsupported();
             return;

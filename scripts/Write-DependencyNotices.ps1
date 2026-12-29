@@ -3,7 +3,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $assets = Get-Content (Join-Path $root 'src/CalibrationSuite.Calibrator/obj/project.assets.json') -Raw | ConvertFrom-Json
 $mit = [regex]::Match((Get-Content (Join-Path $root 'LICENSE') -Raw), '(?s)Permission is hereby granted.*').Value
-$sections = @('Calibrator runtime dependency notices', 'OpenTabletDriver 0.6.7: LGPL-3.0-or-later. See OpenTabletDriver.LICENSE, GPL-3.0.txt, and the accompanying source archive.')
+$pin = Get-Content (Join-Path $root 'dependencies/otd/source.json') -Raw | ConvertFrom-Json
+$sections = @('Calibrator runtime dependency notices', "OpenTabletDriver $($pin.version): LGPL-3.0-or-later. See OpenTabletDriver.LICENSE, GPL-3.0.txt, and the accompanying source archive.")
 foreach ($package in $assets.libraries.PSObject.Properties | Sort-Object Name) {
     if ($package.Value.type -ne 'package') { continue }
     $folder = Join-Path $root "artifacts/packages/$($package.Value.path)"
@@ -24,7 +25,7 @@ foreach ($package in $assets.libraries.PSObject.Properties | Sort-Object Name) {
         }
     }
     $sections += "$($package.Name) [$license]`n$($metadata.copyright)`nAuthors: $($metadata.authors)`nSource: $($metadata.repository.url) $($metadata.repository.commit)`n`n$licenseText"
-    foreach ($notice in Get-ChildItem -LiteralPath $folder -Recurse -File | Where-Object { $_.Name -match '^(NOTICE|LICENSE)' }) {
+    foreach ($notice in Get-ChildItem -LiteralPath $folder -Recurse -File | Where-Object { $_.Name -match '^(NOTICE|LICENSE|THIRD-?PARTY-?NOTICES)' }) {
         $sections += "$($package.Name) / $($notice.Name)`n$(Get-Content -LiteralPath $notice.FullName -Raw)"
     }
 }

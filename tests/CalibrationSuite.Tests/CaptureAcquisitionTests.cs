@@ -66,7 +66,7 @@ public class CaptureAcquisitionTests
             Assert.False(controller.Snapshot(CaptureController.Now).Active);
             Assert.Equal(1, draft.CapturedCount);
             Assert.False(daemon.HasSubscribers);
-            Assert.Equal(new[] { true, false }, daemon.DebugCalls);
+            Assert.Equal([true, false], daemon.DebugCalls);
         }
         finally
         {

@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.IO;
-using System.Numerics;
-using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -124,7 +123,7 @@ internal static class Program
             };
             view.Update(state, Reading(new(5, -10)) with
             {
-                Tilt = positionOnly ? null : new Vector2(5, -10)
+                Tilt = positionOnly ? null : new Point2(5, -10)
             }, 1000);
             Save(view, 640, 360, 2, positionOnly ? "capture-position-only" : "capture-reference");
             CheckCaptureBounds(view, state.Target);
@@ -221,7 +220,7 @@ internal static class Program
         }
         Console.WriteLine("Review pose/node actions create the selected recapture and preserve accepted measurements.");
     }
-    private static ReportReading Reading(Vector2 tilt) => new(Stopwatch.GetTimestamp(), new(3275, 5462), tilt, 0, "Paired raw pen reading", ReportType: typeof(OpenTabletDriver.Plugin.Tablet.TiltTabletReport).FullName);
+    private static ReportReading Reading(Point2 tilt) => new(Stopwatch.GetTimestamp(), new(3275, 5462), tilt, 0, "Paired raw pen reading", ReportType: typeof(OpenTabletDriver.Plugin.Tablet.TiltTabletReport).FullName);
     private static SolidColorBrush Brush(string color) => new((Color)ColorConverter.ConvertFromString(color));
 
     private static void Save(FrameworkElement content, int width, int height, double scale, string name)
@@ -300,7 +299,7 @@ internal static class Program
                 throw new InvalidOperationException("Local feedback text clips its reserved height.");
         }
         if (Descendants(hud).Concat(Descendants(details)).OfType<TextBlock>()
-            .Any(t => t.Text == "Pose ready" || t.Text == "Capturing" || t.Text == "Try again" || t.Text == "Ready to retry" || t.Text == "Captured"))
+            .Any(t => t.Text is "Pose ready" or "Capturing" or "Try again" or "Ready to retry" or "Captured"))
             throw new InvalidOperationException("Time-sensitive capture cues still depend on a corner panel.");
     }
 
@@ -322,6 +321,9 @@ internal static class Program
             throw new InvalidOperationException("Crosshair guidance must use thin unfilled precision landmarks.");
     }
 
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "outline")]
+    private static extern ref Geometry Outline(OrientationGuide guide);
+
     private static void CheckTargetSpace()
     {
         foreach (var target in new Point2[] { default, new(20, 0), new(0, 20), new(-20, -20) })
@@ -335,8 +337,7 @@ internal static class Program
                 host.Children.Add(guide);
                 Save(host, 440, 440, 2, $"precision-{target.X}-{target.Y}-{tolerance}");
                 CheckPrecision(guide);
-                var drawn = (Geometry)typeof(OrientationGuide).GetField("outline", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(guide)!;
-                var outline = drawn.GetFlattenedPathGeometry(0.00001, ToleranceType.Absolute);
+                var outline = Outline(guide).GetFlattenedPathGeometry(0.00001, ToleranceType.Absolute);
                 foreach (double distance in new[] { 0, tolerance - 0.01, tolerance + 0.01 })
                     foreach (double direction in new[] { 0d, 45, 90, 180, 270 })
                     {
@@ -453,13 +454,13 @@ internal static class Program
 
         // Exercise all tilt quadrants and upright at the center and screen edges.
         foreach (var target in new[] { new Point2(10000, 5000), new(200, 100), new(19800, 100), new(200, 9900), new(19800, 9900) })
-            foreach (var rawTilt in new[] { Vector2.Zero, new(20, 0), new(-20, 0), new(0, 20), new(0, -20), new(15, 15), new(-15, 15), new(15, -15), new(-15, -15) })
+            foreach (var rawTilt in new Point2[] { default, new(20, 0), new(-20, 0), new(0, 20), new(0, -20), new(15, 15), new(-15, 15), new(15, -15), new(-15, -15) })
             {
                 var view = new CaptureView(Settings, Geometry, "Synthetic local feedback placement");
                 var state = State(CaptureCue.Ready) with
                 {
                     Target = target,
-                    RequestedTilt = new(rawTilt.X, rawTilt.Y)
+                    RequestedTilt = rawTilt
                 };
                 view.Update(state, Reading(rawTilt), 1000);
                 view.Measure(new(640, 360));
@@ -467,7 +468,7 @@ internal static class Program
                 view.UpdateLayout();
                 CheckCaptureBounds(view, target);
                 // Move the live arrow across the caption's first candidate placement.
-                view.Update(state, Reading(-rawTilt), 1000);
+                view.Update(state, Reading(rawTilt * -1), 1000);
                 view.UpdateLayout();
                 CheckCaptureBounds(view, target);
             }
@@ -517,7 +518,7 @@ internal static class Program
         var settings = new CaptureSettings { RowCount = 2, ColumnCount = 2, TiltDirections = 0, CaptureWindowMs = 10, MinSamplesPerCapture = 2 };
         var draft = new CaptureDraft(settings, Geometry);
         var controller = new CaptureController(draft);
-        var acquisition = new AcquisitionSession(new DaemonConnection("CalibrationSuite.VisualChecks.Unused"), new());
+        var acquisition = new AcquisitionSession(new DaemonConnection("CalibrationSuite.VisualChecks.Unused"), new() { Properties = null! });
         var window = new CaptureWindow(acquisition, controller, draft, "Synthetic keyboard input", new(0, 0, 1, 1));
         var source = new DetachedSource();
         void KeyPress(Key key)

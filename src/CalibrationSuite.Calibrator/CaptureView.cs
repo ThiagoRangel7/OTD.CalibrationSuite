@@ -1,4 +1,3 @@
-using System.Numerics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -110,7 +109,7 @@ public sealed class CaptureView : Grid
     public void Update(CaptureProgress state, ReportReading? latest, double now)
     {
         snapshot = state;
-        Point2? tilt = latest is { Kind: ReadingKind.Paired, Tilt: { } t } ? new(t.X, t.Y) : null;
+        Point2? tilt = latest is { Kind: ReadingKind.Paired } ? latest.Tilt : null;
         int poseCount = state.Total / (settings.RowCount * settings.ColumnCount);
         var cue = CaptureFeedback.Resolve(state, latest, settings.TiltTolerance, now);
         var color = Ui.Brush(cue.Cue switch
@@ -134,13 +133,12 @@ public sealed class CaptureView : Grid
         overall.Maximum = state.Total;
         overall.Value = state.Captured;
         requested.Text = !state.UsesTilt ? "Upright positions only" : state.RequestedTilt is { } targetTilt
-            ? $"Tilt target: ({targetTilt.X:F1}; {targetTilt.Y:F1})" : "Reference: hold a comfortable pose";
+            ? $"Tilt target: {Ui.Pair(targetTilt)}" : "Reference: hold a comfortable pose";
         current.Text = state.ReportsTilt == false ? "OTD reports no tilt · tilt blocked"
             : state.UsesTilt ? "Reported tilt · X → / Y ↑" : "Tilt capture disabled";
-        static Vector2? Finite(Vector2? p) => p is { } v && PreviewGeometry.Finite(v) ? v : null;
-        static string Pair(Vector2? p) => p is { } v ? $"({v.X:F1}; {v.Y:F1})" : "—";
-        var target = new Vector2((float)state.Target.X, (float)state.Target.Y);
-        raw.Text = $"Target     {Pair(target)} raw\nPosition  {Pair(Finite(latest?.Position))} raw\nTilt          {Pair(Finite(latest?.Tilt))} reported\nError       {Pair(Finite(latest?.Position) - target)} raw\nBurst       {state.BurstSamples} reports · {state.BurstDurationMs:F0} ms";
+        static Point2? Finite(Point2? p) => p is { IsFinite: true } ? p : null;
+        var position = Finite(latest?.Position);
+        raw.Text = $"Target     {Ui.Pair(state.Target)} raw\nPosition  {Ui.Pair(position)} raw\nTilt          {Ui.Pair(Finite(latest?.Tilt))} reported\nError       {Ui.Pair(position - state.Target)} raw\nBurst       {state.BurstSamples} reports · {state.BurstDurationMs:F0} ms";
         guide.Update(state.RequestedTilt - state.ReferenceTilt, state.UsesTilt ? tilt - state.ReferenceTilt : null,
             settings.TiltTolerance, settings.TiltRange + settings.TiltTolerance,
             cue.GuideCue, state.BurstProgress, cue.ReadyToRetry);
@@ -168,14 +166,12 @@ public sealed class CaptureView : Grid
             guide.Width = ActualWidth;
             guide.Height = ActualHeight;
         }
-        var local = PreviewGeometry.ToDisplay(new((float)snapshot.Target.X, (float)snapshot.Target.Y),
-            new((float)geometry.MaxX, (float)geometry.MaxY), new((float)ActualWidth, (float)ActualHeight));
         hud.Measure(new(hud.Width, double.PositiveInfinity));
         details.Measure(new(details.Width, double.PositiveInfinity));
         // Auto height lets WPF reuse measurement when text and viewport are unchanged.
         // Toggling Height through NaN every frame invalidated the whole card layout.
         double hudHeight = hud.DesiredSize.Height, detailsHeight = details.DesiredSize.Height;
-        var target = new Point2(local.X, local.Y);
+        Point2 target = geometry.ToDisplay(snapshot.Target, new((float)ActualWidth, (float)ActualHeight));
         var primary = CaptureOverlay.Place(ActualWidth, ActualHeight, target, hud.Width, hudHeight, margin);
         Canvas.SetLeft(hud, primary.Left);
         Canvas.SetTop(hud, primary.Top);

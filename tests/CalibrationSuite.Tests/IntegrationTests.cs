@@ -31,7 +31,8 @@ public class IntegrationTests
     public static TabletReference Tablet() => new(new TabletConfiguration
     {
         Name = "Synthetic tablet",
-        Specifications = new() { Digitizer = new() { Width = 200, Height = 100, MaxX = 20000, MaxY = 10000 } }
+        Specifications = new() { Digitizer = new() { Width = 200, Height = 100, MaxX = 20000, MaxY = 10000 }, Pen = new() },
+        DigitizerIdentifiers = []
     }, [new DeviceIdentifier { VendorID = 1234, ProductID = 5678 }]);
 
     public static DebugReportData Report(TabletReference tablet) => new(tablet,
@@ -56,8 +57,8 @@ public class IntegrationTests
     public void RealBoxedReportReconstructionRetainsPairedValuesAndPressure()
     {
         var reading = ReportReadingFactory.Read(Report(Tablet()), 42);
-        Assert.Equal(new Vector2(345, 678), reading.Position);
-        Assert.Equal(new Vector2(-12, 23), reading.Tilt);
+        Assert.Equal(new Point2(345, 678), reading.Position);
+        Assert.Equal(new Point2(-12, 23), reading.Tilt);
         Assert.Equal(321u, reading.Pressure);
         Assert.Equal(42, reading.Timestamp);
     }
@@ -68,7 +69,7 @@ public class IntegrationTests
         var report = Report(Tablet());
         report.Path = "Does.Not.Exist";
         Assert.Contains(report.Path, Assert.Throws<InvalidOperationException>(() => ReportReadingFactory.Read(report, 0)).Message);
-        report.Path = typeof(TiltTabletReport).FullName;
+        report.Path = typeof(TiltTabletReport).FullName!;
         report.Data = new JValue("invalid");
         Assert.Throws<InvalidOperationException>(() => ReportReadingFactory.Read(report, 0));
     }
@@ -90,7 +91,7 @@ public class IntegrationTests
         var filter = new CalibrationFilter();
         IDeviceReport a = new TiltTabletReport { Raw = [], Position = new(1, 2) };
         IDeviceReport b = new TabletReport { Raw = [], Position = new(3, 4) };
-        var emitted = new List<IDeviceReport>();
+        var emitted = new List<IDeviceReport?>();
         filter.Emit += emitted.Add;
         filter.Consume(a);
         filter.Consume(b);
@@ -108,13 +109,12 @@ public class IntegrationTests
     public void FullScreenTargetsUseRawFractionsAtAnyDpi(float width, float height, float scale)
     {
         var viewport = new Vector2(width / scale, height / scale);
-        var rawSize = new Vector2(20000, 10000);
-        Assert.Equal(Vector2.Zero, PreviewGeometry.ToDisplay(Vector2.Zero, rawSize, viewport));
-        Assert.Equal(viewport, PreviewGeometry.ToDisplay(rawSize, rawSize, viewport));
-        Assert.Equal(viewport / 2, PreviewGeometry.ToDisplay(rawSize / 2, rawSize, viewport));
-        var inset = PreviewGeometry.ToDisplay(new(1500, 1500), rawSize, viewport);
+        var geometry = new SourceGeometry(20000, 10000, 200, 100);
+        Assert.Equal(Vector2.Zero, geometry.ToDisplay(default, viewport));
+        Assert.Equal(viewport, geometry.ToDisplay(new(20000, 10000), viewport));
+        Assert.Equal(viewport / 2, geometry.ToDisplay(new(10000, 5000), viewport));
+        var inset = geometry.ToDisplay(new(1500, 1500), viewport);
         Assert.Equal(viewport.X * 0.075f, inset.X, 3);
         Assert.Equal(viewport.Y * 0.15f, inset.Y, 3);
     }
-
 }

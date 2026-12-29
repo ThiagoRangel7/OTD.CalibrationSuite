@@ -1,21 +1,15 @@
 <Project>
   <!-- Upstream definitions stay unchanged; downloaded source is attached here. -->
   <PropertyGroup>
-    <BuildDate>2026-04-25</BuildDate>
+    <BuildDate>2026-10-29</BuildDate>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <AssemblyAttribute Update="OpenTabletDriver.Plugin.Attributes.BuildDateAttribute">
-      <_Parameter1>$(BuildDate)</_Parameter1>
-    </AssemblyAttribute>
     <None Remove="../README.md" />
   </ItemGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' == 'OpenTabletDriver.Desktop'">
-    <!-- Patch the RPC dependency without changing the pinned upstream source/projects. -->
-    <PackageReference Include="MessagePack" Version="2.5.301" />
-  </ItemGroup>
   <Target Name="PrepareOtdSource" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
-    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(RepositoryRoot)scripts/Prepare-Otd.ps1&quot;" />
+    <!-- Drop the module path inherited from PowerShell 7; with it, Windows PowerShell cannot load Get-FileHash. -->
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(RepositoryRoot)scripts/Prepare-Otd.ps1&quot;" EnvironmentVariables="PSModulePath=" />
   </Target>
   <Target Name="IncludeOtdSource" BeforeTargets="AssignTargetPaths" DependsOnTargets="PrepareOtdSource">
     <ItemGroup>

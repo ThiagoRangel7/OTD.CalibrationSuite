@@ -19,13 +19,13 @@ public class CalibrationDataTests
         var roundTrip = CalibrationData.Parse(json);
         Assert.Equal(data.Nodes[0][0].Samples[2], roundTrip.Nodes![0][0].Samples[2]);
         Assert.False(PreparedCalibration.Prepare(roundTrip, Geometry).IsIdentity);
-        Assert.Equal("{\"mode\":\"identity\"}", CalibrationData.Identity.ToJson());
+        Assert.Equal("""{"mode":"identity"}""", CalibrationData.Identity.ToJson());
     }
 
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
-    [InlineData("{\"mode\":\"identity\"}")]
+    [InlineData("""{"mode":"identity"}""")]
     public void EmptyAndIdentityDataArePassThrough(string json)
     {
         var prepared = PreparedCalibration.Load(json, Geometry, out var diagnostic);
@@ -39,8 +39,8 @@ public class CalibrationDataTests
     [InlineData("[]")]
     [InlineData("{")]
     [InlineData("{}")]
-    [InlineData("{\"mode\":\"Measured\"}")]
-    [InlineData("{\"mode\":\"measured\"}")]
+    [InlineData("""{"mode":"Measured"}""")]
+    [InlineData("""{"mode":"measured"}""")]
     public void MalformedOrUnsupportedDataFallsBackWithDiagnostic(string json)
     {
         Assert.True(PreparedCalibration.Load(json, Geometry, out var diagnostic).IsIdentity);
@@ -52,10 +52,17 @@ public class CalibrationDataTests
     [InlineData("grid")]
     [InlineData("nodes")]
     [InlineData("sourceGeometry.maxX")]
+    [InlineData("sourceGeometry.maxY")]
+    [InlineData("sourceGeometry.widthMm")]
+    [InlineData("sourceGeometry.heightMm")]
     [InlineData("grid.preTransformRowCoordinates")]
+    [InlineData("grid.preTransformColumnCoordinates")]
     [InlineData("nodes.0.0.samples")]
     [InlineData("nodes.0.0.samples.0.position")]
     [InlineData("nodes.0.0.samples.0.position.x")]
+    [InlineData("nodes.0.0.samples.0.position.y")]
+    [InlineData("nodes.0.0.samples.0.tilt")]
+    [InlineData("nodes.0.0.samples.0.tilt.x")]
     [InlineData("nodes.0.0.samples.0.tilt.y")]
     public void RequiredMeasuredFieldsCannotDefaultToZero(string path)
     {

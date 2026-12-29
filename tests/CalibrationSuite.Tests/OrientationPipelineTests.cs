@@ -1,4 +1,3 @@
-using System.Numerics;
 using CalibrationSuite.Core;
 using CalibrationSuite.Otd;
 using Newtonsoft.Json;
@@ -26,7 +25,7 @@ public class OrientationPipelineTests
         var reconstructed = JsonConvert.DeserializeObject<DebugReportData>(JsonConvert.SerializeObject(debug))!;
         var reading = ReportReadingFactory.Read(reconstructed, 42);
         Assert.Equal(ReadingKind.Paired, reading.Kind);
-        Assert.Equal(new Vector2(x, y), reading.Tilt);
+        Assert.Equal(new Point2(x, y), reading.Tilt);
         Assert.Equal(typeof(GianoReport).FullName, reading.ReportType);
     }
 

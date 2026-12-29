@@ -29,10 +29,10 @@ var draft = new CaptureDraft(new(), geometry);
 while (!draft.Complete)
 {
     var pose = draft.CurrentPose;
-    double magnitude = Math.Tan((90 - pose.Magnitude) * Math.PI / 180);
-    double angle = (pose.DirectionDeg ?? 0) * Math.PI / 180;
-    var tilt = new Point2(Math.Atan(magnitude * Math.Cos(angle)) * 180 / Math.PI,
-        Math.Atan(magnitude * Math.Sin(angle)) * 180 / Math.PI);
+    double magnitude = Math.Tan(double.DegreesToRadians(90 - pose.Magnitude));
+    double angle = double.DegreesToRadians(pose.DirectionDeg ?? 0);
+    var tilt = new Point2(double.RadiansToDegrees(Math.Atan(magnitude * Math.Cos(angle))),
+        double.RadiansToDegrees(Math.Atan(magnitude * Math.Sin(angle))));
     var target = draft.CurrentTarget;
     draft.Store(new(target + new Point2(2 + target.X / 1000 + tilt.X / 10, -3 + target.Y / 1000 + tilt.Y / 10), tilt));
 }

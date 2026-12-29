@@ -2,19 +2,20 @@
 
 ## Pinned inputs
 
-OTD **0.6.7** source commit and archive SHA-256 are in `dependencies/otd/source.json`. Five unmodified upstream project definitions, build properties, locks, and the license are committed so editors can load the solution before source download. Shared targets attach downloaded source/resources and fix the build date. Desktop remains source-built because the Windows OTD release ships single-file executables rather than library DLLs.
+OTD **0.6.8.1** source commit and archive SHA-256 are in `dependencies/otd/source.json`. Five unmodified upstream project definitions, build properties, locks, and the license are committed so editors can load the solution before source download. Shared targets attach downloaded source/resources and fix the build date. Desktop remains source-built because the Windows OTD release ships single-file executables rather than library DLLs. Match the pinned source to the installed OTD version: a report type the Calibrator does not know ends the capture.
 
-The filter uses the official **OpenTabletDriver.Plugin 0.6.7** NuGet package with runtime assets excluded. It ships only Calibration Suite assemblies and NetTopologySuite, using the host's OTD interfaces. The Calibrator uses source-built OTD Desktop report reconstruction and plugin loading; no UX/Eto assembly or replacement protocol is added.
+The filter uses the official **OpenTabletDriver.Plugin 0.6.8.1** NuGet package with runtime assets excluded. That package was built from a later commit than the release tag, but the differences do not touch the interfaces the filter uses. The filter ships only Calibration Suite assemblies and NetTopologySuite, using the host's OTD interfaces. The Calibrator uses source-built OTD Desktop report reconstruction and plugin loading; no UX/Eto assembly or replacement protocol is added.
 
 Package locks record exact versions and hashes. Normal restores are locked and audit all dependencies.
 
 | Dependency | Version | License / role |
 | --- | --- | --- |
-| OTD source assemblies | 0.6.7 | LGPL-3.0-or-later |
+| OTD source assemblies | 0.6.8.1 | LGPL-3.0-or-later |
 | NetTopologySuite | 2.6.0 | BSD-3-Clause; triangulation/predicates |
 | Newtonsoft.Json | 13.0.4 | MIT; OTD serialization/reference matching |
-| StreamJsonRpc | 2.22.23 | MIT; named-pipe RPC |
-| MessagePack / Annotations | 2.5.301 | MIT; patched RPC dependency |
+| StreamJsonRpc | 2.26.150 | MIT; named-pipe RPC |
+| MessagePack / Annotations | 2.5.307 | MIT; RPC dependency |
+| Nerdbank.MessagePack / PolyType | 1.3.88 / 1.4.1 | MIT; RPC dependencies |
 | JetBrains.Annotations | 2025.2.4 | MIT; OTD attributes |
 | Microsoft.Extensions.DependencyInjection | 10.0.1 | MIT; OTD services |
 | Octokit / SharpZipLib / System.CommandLine | 14.0.0 / 1.4.2 / 2.0.1 | MIT; OTD Desktop dependencies |
@@ -23,7 +24,7 @@ Package locks record exact versions and hashes. Normal restores are locked and a
 | xunit / Visual Studio runner | 2.9.3 / 3.1.5 | Apache-2.0; tests |
 | Microsoft.NET.Test.Sdk | 18.0.1 | MIT; tests |
 
-Release packaging generates notices from restored package metadata and retains bundled LICENSE/NOTICE files. HidSharpCore's license was verified at its recorded commit `bca4aee1c349985b0119eed24aba83e2dd63492d`; WaylandNET's ISC license is also retained. GPL-3.0 text accompanies LGPL-3.0. The Calibrator ZIP includes runtime notices; the source ZIP includes build inputs and exact OTD source. See [release preparation](RELEASE.md).
+Release packaging generates notices from restored package metadata and retains bundled license and third-party notice files. HidSharpCore's license was verified at its recorded commit `bca4aee1c349985b0119eed24aba83e2dd63492d`; WaylandNET's ISC license is also retained. GPL-3.0 text accompanies LGPL-3.0. The Calibrator ZIP includes runtime notices; the source ZIP includes build inputs and exact OTD source. See [release preparation](RELEASE.md).
 
 ## Geometry and presentation
 
@@ -45,13 +46,9 @@ OTD provides no debug ownership token or public cancellation/disposal of pending
 
 ## Updating
 
-1. Choose one reviewed OTD release for both Plugin NuGet and source inputs. Update the immutable commit/checksum in `source.json`.
+1. Choose one reviewed OTD release for both Plugin NuGet and source inputs. Update the immutable commit/checksum in `source.json`, `BuildDate` in `dependencies/otd/Directory.Build.targets`, and `SupportedDriverVersion` in `packaging/metadata.json`. Then search the repository for the old version; README, SPEC, release docs, and packaging texts name it.
 2. Replace upstream project definitions and `Upstream.props` verbatim. Review dependency changes, deliberately refresh locks with `RestoreLockedMode=false`, then return to locked restores.
 3. Remove only generated `artifacts/otd-source` to force preparation. Never patch downloaded source. Git preserves upstream project-definition bytes for checksum comparison.
 4. Re-run Debug/Release builds and tests, package/resource checks, editor loading, and compatible-daemon checks before claiming support.
 
 Source extraction is serialized across build workers, validates paths/checksums, and writes its completion marker only after matching upstream definitions. It does not run during editor design-time evaluation.
-
-## Recorded dependency audit — 2026-10-12
-
-MessagePack 2.5.192 was replaced with **2.5.301** in the build overlay, preserving upstream source/projects. The [June 2026 advisory](https://github.com/advisories/GHSA-hv8m-jj95-wg3x) and [recursive-skip advisory](https://github.com/advisories/GHSA-vh6j-jc39-fggf) identify the patched branch. Locked restore, reconstruction, RPC, and packaging checks passed; the subsequent transitive NuGet audit reported no known vulnerabilities. This records that audit, not a guarantee about future advisories or the separately installed daemon.

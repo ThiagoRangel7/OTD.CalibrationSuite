@@ -19,10 +19,9 @@ public sealed class OrientationGuide : FrameworkElement
     private readonly MatrixTransform placement = new();
     private Geometry outline = Geometry.Empty;
     private Geometry? outlineStroke;
-    private Point2? requested, current;
-    private double tolerance = -1, scale = 1, progress;
-    private CaptureCue cue;
-    private bool readyToRetry;
+    private readonly record struct View(Point2? Requested, Point2? Current, double Tolerance, double Scale,
+        CaptureCue Cue, double Progress, bool ReadyToRetry);
+    private View shown = new() { Tolerance = -1, Scale = 1 };
 
     public Point2 Anchor { get; private set; }
     public double Radius { get; private set; }
@@ -39,9 +38,9 @@ public sealed class OrientationGuide : FrameworkElement
             if (stroke.FillContainsWithDetail(new RectangleGeometry(bounds)) != IntersectionDetail.Empty)
                 return true;
         }
-        if (current is not { } live)
+        if (shown.Current is not { } live)
             return false;
-        var tip = OrientationScene.ArrowTip(live, scale) * Radius + Anchor;
+        var tip = OrientationScene.ArrowTip(live, shown.Scale) * Radius + Anchor;
         var arrowBounds = new Rect(new Point(Anchor.X, Anchor.Y), new Point(tip.X, tip.Y));
         arrowBounds.Inflate(2, 2);
         return bounds.IntersectsWith(arrowBounds);
@@ -64,33 +63,29 @@ public sealed class OrientationGuide : FrameworkElement
         InvalidateVisual();
     }
 
-    public void Update(Point2? next, Point2? live, double toleranceUnits, double tiltScale, CaptureCue nextCue, double burstProgress, bool retryReady = false)
+    public void Update(Point2? requested, Point2? current, double tolerance, double scale, CaptureCue cue, double progress, bool readyToRetry = false)
     {
-        if (next == requested && live == current && toleranceUnits == tolerance && tiltScale == scale && nextCue == cue && burstProgress == progress && retryReady == readyToRetry)
+        var next = new View(requested, current, tolerance, scale, cue, progress, readyToRetry);
+        if (next == shown)
             return;
-        if (next != requested || toleranceUnits != tolerance || tiltScale != scale)
+        if ((requested, tolerance, scale) != (shown.Requested, shown.Tolerance, shown.Scale))
         {
-            if (next is { } target)
+            if (requested is { } target)
             {
-                var point = OrientationScene.ArrowTip(target, tiltScale);
-                outline = new EllipseGeometry(new(point.X, point.Y), toleranceUnits / tiltScale, toleranceUnits / tiltScale) { Transform = placement };
+                var point = OrientationScene.ArrowTip(target, scale);
+                outline = new EllipseGeometry(new(point.X, point.Y), tolerance / scale, tolerance / scale) { Transform = placement };
             }
             else
                 outline = Geometry.Empty;
             outlineStroke = null;
         }
-        requested = next;
-        current = live;
-        tolerance = toleranceUnits;
-        scale = tiltScale;
-        cue = nextCue;
-        progress = burstProgress;
-        readyToRetry = retryReady;
+        shown = next;
         InvalidateVisual();
     }
 
     protected override void OnRender(DrawingContext dc)
     {
+        var (_, current, _, scale, cue, progress, readyToRetry) = shown;
         var center = new Point(Anchor.X, Anchor.Y);
         Point End(Point2 offset)
         {
@@ -157,5 +152,4 @@ public sealed class OrientationGuide : FrameworkElement
         pen.Freeze();
         return pen;
     }
-
 }

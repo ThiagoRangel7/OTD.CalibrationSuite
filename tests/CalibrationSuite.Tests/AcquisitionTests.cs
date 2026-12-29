@@ -60,7 +60,7 @@ public class AcquisitionTests
             await daemon.Enabled.Task.WaitAsync(TimeSpan.FromSeconds(3));
             daemon.Invalidate();
             Assert.Contains("disconnected", await run.WaitAsync(TimeSpan.FromSeconds(3)));
-            Assert.Equal(new[] { true, false }, daemon.DebugCalls);
+            Assert.Equal([true, false], daemon.DebugCalls);
             Assert.False(daemon.HasSubscribers);
         }
         finally { session.Cancel(); context.Drain(); }
@@ -78,7 +78,7 @@ public class AcquisitionTests
         await daemon.Enabled.Task.WaitAsync(TimeSpan.FromSeconds(3));
         session.Cancel("User cancelled");
         Assert.Contains("User cancelled", await run.WaitAsync(TimeSpan.FromSeconds(3)));
-        Assert.Equal(new[] { true, false }, daemon.DebugCalls);
+        Assert.Equal([true, false], daemon.DebugCalls);
         Assert.False(daemon.HasSubscribers);
     }
 
@@ -100,7 +100,7 @@ public class AcquisitionTests
         daemon.DebugAction = enabled => { if (enabled) { daemon.Send(); daemon.Send(); } return Task.CompletedTask; };
         var result = await Session(daemon, new(Capacity: 1)).RunAsync();
         Assert.Contains("overflow", result);
-        Assert.Equal(new[] { true, false }, daemon.DebugCalls);
+        Assert.Equal([true, false], daemon.DebugCalls);
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public class AcquisitionTests
         Assert.Equal(321u, session.Latest.Pressure);
         session.Cancel();
         await run;
-        Assert.Equal(new[] { true, false }, daemon.DebugCalls);
+        Assert.Equal([true, false], daemon.DebugCalls);
     }
 
     [Theory]
@@ -150,7 +150,7 @@ public class AcquisitionTests
         daemon.Invalidate();
         Assert.Contains("disconnected", await run.WaitAsync(TimeSpan.FromSeconds(3)));
         Assert.False(daemon.HasSubscribers);
-        Assert.Equal(new[] { true, false }, daemon.DebugCalls);
+        Assert.Equal([true, false], daemon.DebugCalls);
     }
 
     [Fact]
@@ -163,10 +163,10 @@ public class AcquisitionTests
         var run = Task.Run(session.RunAsync);
         await daemon.Enabled.Task.WaitAsync(TimeSpan.FromSeconds(3));
         session.Cancel();
-        Assert.Equal(new[] { true }, daemon.DebugCalls);
+        Assert.Equal([true], daemon.DebugCalls);
         enable.SetResult();
         await run.WaitAsync(TimeSpan.FromSeconds(3));
-        Assert.Equal(new[] { true, false }, daemon.DebugCalls);
+        Assert.Equal([true, false], daemon.DebugCalls);
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public class AcquisitionTests
         daemon.Send(report);
         Assert.Contains("Cannot reconstruct", await run.WaitAsync(TimeSpan.FromSeconds(3)));
         Assert.False(daemon.HasSubscribers);
-        Assert.Equal(new[] { true, false }, daemon.DebugCalls);
+        Assert.Equal([true, false], daemon.DebugCalls);
     }
 
     [Fact]
@@ -198,7 +198,7 @@ public class AcquisitionTests
         Assert.Contains("Restart OTD and Calibrator", message);
         Assert.True(session.RestartRequired);
         Assert.False(daemon.HasSubscribers);
-        Assert.Equal(new[] { true, false }, daemon.DebugCalls);
+        Assert.Equal([true, false], daemon.DebugCalls);
     }
 
     [Fact]
@@ -220,10 +220,10 @@ public class AcquisitionTests
         session.Cancel();
         Assert.Contains("cleanup could not be confirmed", await run.WaitAsync(TimeSpan.FromSeconds(3)));
         Assert.True(session.RestartRequired);
-        Assert.Equal(new[] { true }, daemon.DebugCalls);
+        Assert.Equal([true], daemon.DebugCalls);
         enable.SetResult();
         await disabled.Task.WaitAsync(TimeSpan.FromSeconds(3));
-        Assert.Equal(new[] { true, false }, daemon.DebugCalls);
+        Assert.Equal([true, false], daemon.DebugCalls);
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public class AcquisitionTests
         daemon.DebugAction = on => on ? Task.FromException(new IOException("Enable reply failed")) : Task.CompletedTask;
         var session = Session(daemon);
         Assert.Contains("Enable reply failed", await session.RunAsync());
-        Assert.Equal(new[] { true, false }, daemon.DebugCalls);
+        Assert.Equal([true, false], daemon.DebugCalls);
         Assert.False(session.RestartRequired);
     }
 
@@ -299,7 +299,7 @@ public class AcquisitionTests
             Assert.Contains("consumer stalled", await run.WaitAsync(TimeSpan.FromSeconds(3)));
             Assert.True(session.RestartRequired);
             Assert.False(daemon.HasSubscribers);
-            Assert.Equal(new[] { true, false }, daemon.DebugCalls);
+            Assert.Equal([true, false], daemon.DebugCalls);
         }
         finally { release.Set(); }
     }

@@ -30,7 +30,9 @@ try {
     # Include the actual working-tree build inputs and the exact upstream LGPL source.
     $source = [IO.Compression.ZipFile]::Open((Join-Path $output 'CalibrationSuite.Source.zip'), 'Create')
     try {
-        foreach ($file in git ls-files --cached --others --exclude-standard) {
+        $sourceFiles = git ls-files --cached --others --exclude-standard
+        if ($LASTEXITCODE -ne 0) { throw 'Source packaging needs a Git checkout.' }
+        foreach ($file in $sourceFiles) {
             if (Test-Path -LiteralPath $file -PathType Leaf) {
                 [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($source, (Join-Path $root $file), $file) | Out-Null
             }

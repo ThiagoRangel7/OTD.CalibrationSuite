@@ -9,7 +9,7 @@ public sealed class LiveDaemonFactAttribute : FactAttribute
     public LiveDaemonFactAttribute()
     {
         if (Environment.GetEnvironmentVariable("CALIBRATION_LIVE_OTD") != "1")
-            Skip = "Opt-in read-only check: set CALIBRATION_LIVE_OTD=1 with OTD 0.6.7 running.";
+            Skip = "Opt-in read-only check: set CALIBRATION_LIVE_OTD=1 with OTD 0.6.8.1 running.";
     }
 }
 

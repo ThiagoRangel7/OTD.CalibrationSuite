@@ -79,24 +79,6 @@ public sealed class CaptureSettingsPanel : Grid
 
     private void AddField(StackPanel parent, string key, string label, object initial, string unit = "", string? hint = null)
     {
-        var row = new Grid { Margin = new(0, 2, 0, 2) };
-        row.ColumnDefinitions.Add(new());
-        row.ColumnDefinitions.Add(new()
-        {
-            Width = new(72)
-        });
-        row.ColumnDefinitions.Add(new()
-        {
-            Width = new(42)
-        });
-        row.RowDefinitions.Add(new()
-        {
-            Height = GridLength.Auto
-        });
-        row.RowDefinitions.Add(new()
-        {
-            Height = GridLength.Auto
-        });
         var box = new TextBox
         {
             Text = Convert.ToString(initial, CultureInfo.CurrentCulture),
@@ -118,11 +100,14 @@ public sealed class CaptureSettingsPanel : Grid
         SetColumn(units, 2);
         SetRow(error, 1);
         SetColumnSpan(error, 3);
-        row.Children.Add(caption);
-        row.Children.Add(box);
-        row.Children.Add(units);
-        row.Children.Add(error);
-        int footer = parent.Children.Count > 1 && parent.Children[parent.Children.Count - 1] is TextBlock ? parent.Children.Count - 1 : parent.Children.Count;
+        var row = new Grid
+        {
+            Margin = new(0, 2, 0, 2),
+            ColumnDefinitions = { new(), new() { Width = new(72) }, new() { Width = new(42) } },
+            RowDefinitions = { new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto } },
+            Children = { caption, box, units, error }
+        };
+        int footer = parent.Children.Count > 1 && parent.Children[^1] is TextBlock ? parent.Children.Count - 1 : parent.Children.Count;
         parent.Children.Insert(footer, row);
         box.TextChanged += (_, _) => Changed?.Invoke();
     }

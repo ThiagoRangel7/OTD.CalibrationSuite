@@ -58,6 +58,6 @@ public class RpcTests
         session.Cancel();
         await run.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.False(session.RestartRequired);
-        Assert.Equal(new[] { true, false }, synthetic.DebugCalls);
+        Assert.Equal([true, false], synthetic.DebugCalls);
     }
 }

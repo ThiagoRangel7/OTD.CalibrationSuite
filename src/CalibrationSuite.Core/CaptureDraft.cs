@@ -15,7 +15,7 @@ public sealed class CaptureDraft
     public Point2? RequestedTilt => UsesTilt && CurrentIndex % Poses.Count != 0 && ReferenceTilt is { } reference
         ? reference + CurrentPose.Offset : null;
     public int Total => samples.Length;
-    public int CapturedCount { get; private set; }
+    public int CapturedCount => samples.Count(sample => sample != null);
     public bool Complete => cursor == endIndex;
     public int CurrentIndex => Math.Min(cursor, endIndex - 1);
     public RequestedPose CurrentPose => Poses[CurrentIndex % Poses.Count];
@@ -37,10 +37,9 @@ public sealed class CaptureDraft
         Geometry = source.Geometry;
         grid = source.grid;
         Poses = source.Poses;
-        samples = (CalibrationSample?[])source.samples.Clone();
+        samples = [.. source.samples];
         this.firstIndex = firstIndex;
         endIndex = firstIndex + count;
-        CapturedCount = source.CapturedCount;
         Restart();
     }
 
@@ -67,8 +66,8 @@ public sealed class CaptureDraft
     {
         if (!Complete)
             throw new CalibrationException("Complete this capture before targeted recapture; use Previous while capturing.");
-        if ((uint)index >= samples.Length)
-            throw new ArgumentOutOfRangeException(nameof(index));
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, samples.Length);
         int start = wholeNode ? index / Poses.Count * Poses.Count : index;
         return new(this, start, wholeNode ? Poses.Count : 1);
     }
@@ -82,13 +81,7 @@ public sealed class CaptureDraft
     public void Restart()
     {
         // Full capture and pose/node recapture each cover one contiguous range.
-        for (int i = firstIndex; i < endIndex; i++)
-        {
-            if (samples[i] == null)
-                continue;
-            samples[i] = null;
-            CapturedCount--;
-        }
+        Array.Clear(samples, firstIndex, endIndex - firstIndex);
         cursor = firstIndex;
     }
 
@@ -115,15 +108,12 @@ public sealed class CaptureDraft
         };
         if (capturedInNode == Poses.Count)
         {
-            var node = new CalibrationSample[Poses.Count];
-            Array.Copy(samples, nodeStart, node, 0, node.Length);
+            CalibrationSample[] node = samples[nodeStart..(nodeStart + Poses.Count)]!;
             node[index % Poses.Count] = sample;
             NodeMesh.Prepare(node, CurrentTarget);
         }
 
         // Commit only after every validation succeeds; failed replacements preserve the old sample.
-        if (samples[index] == null)
-            CapturedCount++;
         samples[index] = sample;
         cursor++;
     }
@@ -136,7 +126,7 @@ public sealed class CaptureDraft
         {
             Mode = "measured",
             SourceGeometry = Geometry,
-            Grid = new((double[])grid.PreTransformRowCoordinates.Clone(), (double[])grid.PreTransformColumnCoordinates.Clone()),
+            Grid = new([.. grid.PreTransformRowCoordinates], [.. grid.PreTransformColumnCoordinates]),
             Nodes = samples.Cast<CalibrationSample>()
                 .Chunk(Poses.Count).Select(node => new CalibrationNode(node))
                 .Chunk(Settings.ColumnCount).ToArray()

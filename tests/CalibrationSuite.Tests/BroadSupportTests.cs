@@ -22,8 +22,7 @@ public class BroadSupportTests
         CaptureTimeoutMs = 100
     };
     private static ReportReading Reading(double time, Point2 position, Point2? tilt) =>
-        new((long)Math.Round(time * Stopwatch.Frequency / 1000), new((float)position.X, (float)position.Y),
-            tilt is { } t ? new Vector2((float)t.X, (float)t.Y) : null, 0, "Pen");
+        new((long)Math.Round(time * Stopwatch.Frequency / 1000), position, tilt, 0, "Pen");
 
     [Theory]
     [InlineData(false)]
@@ -146,6 +145,21 @@ public class BroadSupportTests
         return tablet;
     }
 
+    [Theory]
+    [InlineData(0xF0)]
+    [InlineData(0xF1)]
+    public void KamvasDialReportsSurviveRpcAsAuxiliaryReports(byte reportKind)
+    {
+        // Two dial formats exist under the same Kamvas 13 (Gen 3) identifiers; neither may end a capture.
+        byte[] bytes = new byte[14];
+        bytes[1] = reportKind;
+        var report = new OpenTabletDriver.Configurations.Parsers.Huion.GianoReportParser().Parse(bytes);
+        var debug = new OpenTabletDriver.Desktop.RPC.DebugReportData(Tablet(), report);
+        var received = Newtonsoft.Json.JsonConvert.DeserializeObject<OpenTabletDriver.Desktop.RPC.DebugReportData>(
+            Newtonsoft.Json.JsonConvert.SerializeObject(debug))!;
+        Assert.Equal(ReadingKind.Auxiliary, ReportReadingFactory.Read(received, 0).Kind);
+    }
+
     [Fact]
     public void BuiltInHuionXpPenAndPositionOnlyReportsUseTheSameContracts()
     {
@@ -169,22 +183,11 @@ public class BroadSupportTests
             var debug = new OpenTabletDriver.Desktop.RPC.DebugReportData(tablet, report);
             var reading = ReportReadingFactory.Read(debug, 0);
             Assert.Equal(ReadingKind.Paired, reading.Kind);
-            Assert.Equal(new Vector2(500, 500), reading.Position);
+            Assert.Equal(new Point2(500, 500), reading.Position);
             Assert.Equal(report is ITiltReport, reading.Tilt.HasValue);
             filter.Consume(report);
             Assert.Equal(new Vector2(498, 497), ((IAbsolutePositionReport)report).Position);
             Assert.Same(bytes, report.Raw);
         }
-    }
-
-    [Fact]
-    public void HistoricalOptionalGuidanceMetadataDoesNotInvalidateMeasuredData()
-    {
-        var document = Newtonsoft.Json.Linq.JObject.Parse(CoreFixtures.Data().ToJson());
-        var sample = document["nodes"]![0]![0]!["samples"]![0]!;
-        sample["requestedPose"] = new Newtonsoft.Json.Linq.JObject { ["altitudeDeg"] = 90, ["azimuthDeg"] = 0 };
-        var prepared = PreparedCalibration.Load(document.ToString(), CoreFixtures.Geometry, out var diagnostic);
-        Assert.Null(diagnostic);
-        CoreFixtures.Near(new(498, 497), prepared.Correct(new(500, 500), default));
     }
 }

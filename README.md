@@ -1,12 +1,12 @@
 # Calibration Suite for OpenTabletDriver
 
-A Windows app and OTD 0.6.7 filter for calibrating display tablets. Capture pen measurements, review them, then copy the accepted calibration into OTD.
+A Windows app and OpenTabletDriver (OTD) filter for calibrating display tablets. Capture pen measurements, review them, then copy the accepted calibration into OTD.
 
 This project has not been released. Development changes may require a new capture.
 
 ## Build and run
 
-Requirements: Windows, .NET SDK **10.0.401**, the **.NET 8 Windows Desktop runtime**, and OTD **0.6.7**. The first build needs internet access to download pinned dependencies and OTD source.
+Requirements: Windows, .NET SDK **10.0.405**, the **.NET 10 Windows Desktop runtime**, and OTD **0.6.8.1**. The first build needs internet access to download pinned dependencies and OTD source.
 
 ```powershell
 dotnet build CalibrationSuite.slnx -c Release

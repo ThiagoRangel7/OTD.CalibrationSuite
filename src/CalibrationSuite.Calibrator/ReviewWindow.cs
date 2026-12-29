@@ -67,8 +67,9 @@ public sealed class ReviewWindow : Window
         table.BorderBrush = Ui.Brush("#B9C6D6");
         table.AlternatingRowBackground = Ui.Brush("#F2F5FA");
         Content = new DockPanel { Margin = new(24), Background = Ui.Brush("#F5F7FB"), Children = { top, footer, table } };
-        foreach (var (header, property) in new[] { ("Node / pose", "Address"), ("Requested pose", "Requested"),
-            ("Target (raw)", "Target"), ("Measured position", "Position"), ("Measured tilt", "Tilt"), ("Error (raw)", "Error") })
+        foreach (var (header, property) in new[] { ("Node / pose", nameof(ReviewRow.Address)), ("Requested pose", nameof(ReviewRow.Requested)),
+            ("Target (raw)", nameof(ReviewRow.Target)), ("Measured position", nameof(ReviewRow.Position)),
+            ("Measured tilt", nameof(ReviewRow.Tilt)), ("Error (raw)", nameof(ReviewRow.Error)) })
             table.Columns.Add(new DataGridTextColumn { Header = header, Binding = new Binding(property), Width = DataGridLength.Auto });
         if (workspace.Session != null)
             source.Items.Add(new ComboBoxItem { Content = "Unfinished capture", Tag = workspace.Session });
@@ -116,14 +117,12 @@ public sealed class ReviewWindow : Window
             : isCandidate ? workspace.Session == null ? "Accept replaces accepted data in this session. Select a row to recapture."
                 : "Finish or discard the unfinished capture before accepting this candidate."
             : "Resume from the main screen. Accepted data is preserved.";
-        static string Pair(Point2 p) => $"({p.X:F1}; {p.Y:F1})";
         table.ItemsSource = Enumerable.Range(0, data.Total).Select(i =>
         {
             var sample = data.Sample(i);
             var target = data.Target(i);
             return new ReviewRow(i, $"{i / data.Poses.Count + 1} / {i % data.Poses.Count + 1}", CaptureWindow.Pose(data.Poses[i % data.Poses.Count]),
-                Pair(target), sample == null ? "Not captured" : Pair(sample.Position), sample == null ? "—" : Pair(sample.Tilt),
-                sample == null ? "—" : Pair(sample.Position - target));
+                Ui.Pair(target), sample == null ? "Not captured" : Ui.Pair(sample.Position), Ui.Pair(sample?.Tilt), Ui.Pair(sample?.Position - target));
         }).ToArray();
         table.SelectedIndex = 0;
     }

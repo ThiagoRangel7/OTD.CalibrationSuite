@@ -17,10 +17,14 @@ public sealed class AcquisitionSession
     private readonly CancellationTokenSource stop = new();
     private readonly Channel<(DebugReportData Data, long Timestamp)> queue;
     private string? reason;
-    private ReportReading? latest;
-    private int started;
-    public ReportReading? Latest => Volatile.Read(ref latest) is { } reading
-        && Stopwatch.GetElapsedTime(reading.Timestamp).TotalMilliseconds < 500 ? reading : null;
+    private bool started;
+    // Written by the report consumer and read by the UI, which must not show a stale reading.
+    public ReportReading? Latest
+    {
+        get => Volatile.Read(ref field) is { } reading
+            && Stopwatch.GetElapsedTime(reading.Timestamp).TotalMilliseconds < 500 ? reading : null;
+        private set => Volatile.Write(ref field, value);
+    }
     public bool RestartRequired { get; private set; }
     public event Action<ReportReading>? Reading;
 
@@ -31,9 +35,9 @@ public sealed class AcquisitionSession
         matchesTablet = TabletSelection.CreateMatcher(tablet);
         this.options = options ?? new();
         this.reconstruct = reconstruct ?? ReportReadingFactory.Read;
-        if (this.options.Capacity <= 0 || this.options.StallMilliseconds <= 0
-            || this.options.RpcTimeoutMilliseconds <= 0)
-            throw new ArgumentOutOfRangeException(nameof(options));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.options.Capacity);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.options.StallMilliseconds);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.options.RpcTimeoutMilliseconds);
         queue = Channel.CreateBounded<(DebugReportData, long)>(new BoundedChannelOptions(this.options.Capacity)
         {
             SingleReader = true,
@@ -63,7 +67,7 @@ public sealed class AcquisitionSession
 
     private async Task<string> RunCoreAsync()
     {
-        if (Interlocked.Exchange(ref started, 1) != 0)
+        if (Interlocked.Exchange(ref started, true))
             throw new InvalidOperationException("Session already started.");
         daemon.DeviceReport += OnReport;
         daemon.Invalidated += OnInvalidated;
@@ -121,28 +125,17 @@ public sealed class AcquisitionSession
 
     private async Task WaitForConsumerAsync(Task worker)
     {
-        try
-        {
-            await worker.WaitAsync(TimeSpan.FromMilliseconds(200));
-        }
-        catch (TimeoutException)
-        {
-            RestartRequired = true;
-            reason += " Report parser has not stopped; restart Calibrator before retrying.";
-            _ = ObserveAsync(worker);
-        }
-        catch { /* The worker failure or cancellation has already ended this session. */ }
+        // The worker's own failure or cancellation has already ended this session.
+        await ObserveAsync(worker.WaitAsync(TimeSpan.FromMilliseconds(200)));
+        if (worker.IsCompleted)
+            return;
+        RestartRequired = true;
+        reason += " Report parser has not stopped; restart Calibrator before retrying.";
+        _ = ObserveAsync(worker);
     }
 
-    private static async Task ObserveAsync(Task task)
-    {
-        // The session has already reported the failure/timeout; observe any late exception.
-        try
-        {
-            await task.ConfigureAwait(false);
-        }
-        catch { }
-    }
+    // For failures the session has already reported: wait without throwing them again.
+    private static async Task ObserveAsync(Task task) => await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
     private async Task DisableAfterEnableAsync(Task enable)
     {
@@ -152,18 +145,18 @@ public sealed class AcquisitionSession
 
     private async Task ConsumeAsync()
     {
-        await foreach (var item in queue.Reader.ReadAllAsync(stop.Token))
+        await foreach (var (data, timestamp) in queue.Reader.ReadAllAsync(stop.Token))
         {
             stop.Token.ThrowIfCancellationRequested();
             stop.CancelAfter(ConsumerTimeout);
-            if (Stopwatch.GetElapsedTime(item.Timestamp).TotalMilliseconds > options.StallMilliseconds)
+            if (Stopwatch.GetElapsedTime(timestamp).TotalMilliseconds > options.StallMilliseconds)
                 throw new InvalidOperationException("Report consumer stalled; stale queue discarded.");
-            if (matchesTablet(item.Data.Tablet))
+            if (matchesTablet(data.Tablet))
             {
-                var reading = reconstruct(item.Data, item.Timestamp);
+                var reading = reconstruct(data, timestamp);
                 stop.Token.ThrowIfCancellationRequested();
                 if (reading.Kind != ReadingKind.Auxiliary)
-                    Volatile.Write(ref latest, reading);
+                    Latest = reading;
                 Reading?.Invoke(reading);
             }
             // Waiting for the next report is ordinary pen absence, not a stalled parser.

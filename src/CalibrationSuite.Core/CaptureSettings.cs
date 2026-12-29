@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace CalibrationSuite.Core;
 
 public sealed record CaptureSettings
@@ -34,11 +36,11 @@ public sealed record CaptureSettings
         Require(TiltDirections >= 0, nameof(TiltDirections), "Use 0 or more tilt directions.");
         Require(TiltLevels >= 0, nameof(TiltLevels), "Use 0 or more tilt levels.");
         Require(!HasTiltPoses || TiltDirections >= 3, nameof(TiltDirections), "Tilt capture needs at least 3 directions.");
-        RequirePositive(GridInsetMm, nameof(GridInsetMm), "Grid inset");
-        RequirePositive(TiltRange, nameof(TiltRange), "Tilt range");
-        RequirePositive(TiltTolerance, nameof(TiltTolerance), "Tilt tolerance");
-        RequirePositive(PositionStabilityMm, nameof(PositionStabilityMm), "Position stability");
-        RequirePositive(TiltStability, nameof(TiltStability), "Tilt stability");
+        RequirePositive(GridInsetMm, "Grid inset");
+        RequirePositive(TiltRange, "Tilt range");
+        RequirePositive(TiltTolerance, "Tilt tolerance");
+        RequirePositive(PositionStabilityMm, "Position stability");
+        RequirePositive(TiltStability, "Tilt stability");
         Require(CaptureWindowMs > 0, nameof(CaptureWindowMs), "Burst duration must be positive.");
         Require(MinSamplesPerCapture > 0, nameof(MinSamplesPerCapture), "Minimum reports must be positive.");
         Require(ReportGapTimeoutMs > 0, nameof(ReportGapTimeoutMs), "Report gap timeout must be positive.");
@@ -56,7 +58,8 @@ public sealed record CaptureSettings
             throw new CalibrationException("Grid inset must be less than half each digitizer dimension.", nameof(GridInsetMm));
     }
 
-    private static void RequirePositive(double value, string property, string label)
+    // The compiler passes the argument's own text, which is the property name the setup screen looks up.
+    private static void RequirePositive(double value, string label, [CallerArgumentExpression(nameof(value))] string property = "")
     {
         if (!double.IsFinite(value) || value <= 0)
             throw new CalibrationException($"{label} must be positive and finite.", property);
@@ -71,17 +74,12 @@ public sealed record CaptureSettings
             Axis(ColumnCount, GridInsetMm / geometry.WidthMm * geometry.MaxX, geometry.MaxX));
     }
 
-    public RequestedPose[] CreatePoses()
-    {
-        var poses = new RequestedPose[PoseCount];
-        poses[0] = new(0);
-        if (!HasTiltPoses)
-            return poses;
-        int index = 1;
-        for (int azimuth = 0; azimuth < TiltDirections; azimuth++)
-            for (int level = 1; level <= TiltLevels; level++)
-                poses[index++] = new(level * TiltRange / TiltLevels,
-                    360.0 * azimuth / TiltDirections);
-        return poses;
-    }
+    // One reference, then every level in each direction. A zero count leaves only the reference.
+    public RequestedPose[] CreatePoses() => !HasTiltPoses ? [new(0)] :
+    [
+        new(0),
+        .. from direction in Enumerable.Range(0, TiltDirections)
+           from level in Enumerable.Range(1, TiltLevels)
+           select new RequestedPose(level * TiltRange / TiltLevels, 360.0 * direction / TiltDirections)
+    ];
 }

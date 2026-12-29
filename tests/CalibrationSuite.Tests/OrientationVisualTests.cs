@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Numerics;
 using CalibrationSuite.Core;
 using CalibrationSuite.Otd;
 using Xunit;
@@ -64,7 +63,7 @@ public class OrientationVisualTests
         CaptureTimeoutMs = 100,
         ReportGapTimeoutMs = 40
     };
-    private static ReportReading Reading(double time) => new((long)Math.Round(time * Stopwatch.Frequency / 1000), new(100, 100), Vector2.Zero, 0, "Paired raw pen reading");
+    private static ReportReading Reading(double time) => new((long)Math.Round(time * Stopwatch.Frequency / 1000), new(100, 100), default(Point2), 0, "Paired raw pen reading");
 
     [Fact]
     public void BurstProgressUsesEligibleReportSpanAndBothMinima()
