@@ -4,15 +4,17 @@ public sealed class PreparedCalibration
 {
     private readonly double[] rows, columns;
     private readonly NodeMesh[,] nodes;
+    private readonly Point2 maximum;
     public bool IsIdentity => nodes.Length == 0;
     public bool RequiresTilt { get; }
-    public static PreparedCalibration Identity { get; } = new([], [], new NodeMesh[0, 0], false);
+    public static PreparedCalibration Identity { get; } = new([], [], new NodeMesh[0, 0], default, false);
 
-    private PreparedCalibration(double[] rows, double[] columns, NodeMesh[,] nodes, bool requiresTilt)
+    private PreparedCalibration(double[] rows, double[] columns, NodeMesh[,] nodes, Point2 maximum, bool requiresTilt)
     {
         this.rows = rows;
         this.columns = columns;
         this.nodes = nodes;
+        this.maximum = maximum;
         RequiresTilt = requiresTilt;
     }
 
@@ -51,7 +53,7 @@ public sealed class PreparedCalibration
                 }
                 catch (CalibrationException ex) { throw new CalibrationException($"Node [{r}][{c}]: {ex.Message}"); }
             }
-        return new(rows, columns, nodes, requiresTilt);
+        return new(rows, columns, nodes, new(geometry.MaxX, geometry.MaxY), requiresTilt);
     }
 
     private static double[] ValidateAxis(double[] values, double maximum, string name)
@@ -77,9 +79,12 @@ public sealed class PreparedCalibration
             + nodes[r, c + 1].Evaluate(tilt) * (u * (1 - v))
             + nodes[r + 1, c].Evaluate(tilt) * ((1 - u) * v)
             + nodes[r + 1, c + 1].Evaluate(tilt) * (u * v);
-        var corrected = position - error;
+        var corrected = new Point2(Shift(position.X, error.X, maximum.X), Shift(position.Y, error.Y, maximum.Y));
         return corrected.IsFinite ? corrected : position;
     }
+
+    // Past an edge, the pen reports the edge itself. Moved inward, it could never reach the outermost pixels.
+    private static double Shift(double value, double error, double maximum) => value <= 0 || value >= maximum ? value : value - error;
 
     private static (int Cell, double Fraction) Locate(double[] axis, double value)
     {

@@ -33,7 +33,7 @@ public class SingleSampleTests
         Assert.False(prepared.IsIdentity);
         Near(new(450, 400), prepared.Correct(new(500, 500), new(30, -20)));
         Near(new(450, 400), prepared.Correct(new(500, 500), default));
-        Near(new(-35, 930), prepared.Correct(new(-20, 1100), new(-45, 60)));
+        Near(new(5, 780), prepared.Correct(new(20, 950), new(-45, 60)));
         roundTrip.Nodes[0][0].Samples[0] = new(default, default);
         Near(new(450, 400), prepared.Correct(new(500, 500), default));
     }

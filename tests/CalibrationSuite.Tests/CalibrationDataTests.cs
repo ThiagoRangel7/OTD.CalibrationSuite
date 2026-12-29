@@ -126,7 +126,7 @@ public class CalibrationDataTests
                 MaxX = 999.9995,
                 MaxY = 999.9995
             });
-        Near(new(998, 997), prepared.Correct(new(1000, 1000), default));
+        Near(new(997, 996), prepared.Correct(new(999, 999), default));
     }
 
     [Theory]

@@ -12,6 +12,10 @@ Every crosshair asks for the same tilts, starting at the tablet's own (0°, 0°)
 
 Each crosshair keeps the error measured at each tilt, and the filter blends between them. One formula for the whole screen would need fewer captures. In a simulation it was slightly better when tilt caused the same error everywhere, and clearly worse when that error changed across the screen. Which case real tablets match is [still unknown](https://github.com/ThiagoRangel7/OTD.CalibrationSuite/issues/1).
 
+### A pen at the edge stays at the edge
+
+Past the edge of the screen the pen reports exactly 0 or the maximum. Correcting that would put menus, scroll bars and corners out of reach, so these values stay as they are, at the cost of a small jump at the very last count. This was seen at all four edges of a Kamvas 13 (Gen 3).
+
 ### Poses are held, one burst each
 
 Recording while the pen rolls around a fixed tip sounded faster, but the tip slides on the glass. A steady hold is easier to get right.

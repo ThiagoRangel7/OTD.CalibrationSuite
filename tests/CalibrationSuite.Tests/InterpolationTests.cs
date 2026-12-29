@@ -135,8 +135,18 @@ public class InterpolationTests
     public void LookupClampDoesNotClampTheActualOutputToTheGrid()
     {
         var prepared = PreparedCalibration.Prepare(Data(), Geometry);
-        Near(new(-22, 1097), prepared.Correct(new(-20, 1100), default));
+        Near(new(-1, 996), prepared.Correct(new(1, 999), default));
     }
+
+    [Theory]
+    [InlineData(0, 500, 0, 497)]
+    [InlineData(1000, 500, 1000, 497)]
+    [InlineData(500, 0, 498, 0)]
+    [InlineData(500, 1000, 498, 1000)]
+    [InlineData(0, 1000, 0, 1000)]
+    [InlineData(-20, 1100, -20, 1100)]
+    public void AnAxisAtItsEdgeStaysThereAndTheOtherIsCorrected(double x, double y, double correctedX, double correctedY) =>
+        Assert.Equal(new Point2(correctedX, correctedY), PreparedCalibration.Prepare(Data(), Geometry).Correct(new(x, y), default));
 
     [Fact]
     public void FourNodesEvaluateTheirOwnMeshesAndBoundariesBeforeBlending()
